@@ -1,0 +1,22 @@
+<Window x:Class="PeripheralHub.App.Views.DesktopWidgetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Peripheral Hub Widget"
+        SizeToContent="WidthAndHeight"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True"
+        ResizeMode="NoResize">
+    <Border x:Name="WidgetBorder"
+            Background="{DynamicResource WidgetSurfaceBrush}"
+            BorderBrush="{DynamicResource CardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            Padding="10,6"
+            MouseLeftButtonDown="OnDragStart"
+            MouseLeftButtonUp="OnDragEnd">
+        <StackPanel x:Name="ItemsHost" Orientation="Horizontal" />
+    </Border>
+</Window>

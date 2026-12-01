@@ -1,0 +1,115 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <sys:String x:Key="Str_AppTitle">Peripheral Battery &amp; Device Hub</sys:String>
+    <sys:String x:Key="Str_AppSubtitle">Lightweight native Windows 11 control center for all peripherals</sys:String>
+    <sys:String x:Key="Str_Connected">Connected</sys:String>
+    <sys:String x:Key="Str_PairedOffline">Paired / Offline</sys:String>
+    <sys:String x:Key="Str_Charging">Charging</sys:String>
+    <sys:String x:Key="Str_Full">Fully Charged</sys:String>
+    <sys:String x:Key="Str_Connect">Connect</sys:String>
+    <sys:String x:Key="Str_Disconnect">Disconnect</sys:String>
+    <sys:String x:Key="Str_Connecting">Working...</sys:String>
+    <sys:String x:Key="Str_PinToTray">Pin to tray icon</sys:String>
+    <sys:String x:Key="Str_Unpin">Unpin</sys:String>
+    <sys:String x:Key="Str_Refresh">Refresh devices</sys:String>
+    <sys:String x:Key="Str_OpenHub">Open Device Hub</sys:String>
+    <sys:String x:Key="Str_ToggleWidget">Toggle Desktop Widget</sys:String>
+    <sys:String x:Key="Str_ToggleTaskbarBar">Pin / Unpin Taskbar Bar</sys:String>
+    <sys:String x:Key="Str_DemoActive">Demo Mode active — connect real devices or disable Demo in Settings</sys:String>
+    <sys:String x:Key="Str_NoDevices">No battery-reporting peripherals detected yet</sys:String>
+    <sys:String x:Key="Str_NoDevicesHint">Turn on a Bluetooth device, plug in a 2.4GHz USB receiver, or enable Demo Mode in Settings.</sys:String>
+    <sys:String x:Key="Str_EnableDemoNow">Enable Demo Mode Preview</sys:String>
+    <sys:String x:Key="Str_OpenBtSettings">Open Windows Bluetooth Settings</sys:String>
+
+    <sys:String x:Key="Str_NavDevices">Devices</sys:String>
+    <sys:String x:Key="Str_NavHistory">History &amp; Forecast</sys:String>
+    <sys:String x:Key="Str_NavWidget">Taskbar &amp; Widget</sys:String>
+    <sys:String x:Key="Str_NavAlerts">Battery Alerts</sys:String>
+    <sys:String x:Key="Str_NavSettings">Settings &amp; Shell</sys:String>
+
+    <sys:String x:Key="Str_FilterAll">All</sys:String>
+    <sys:String x:Key="Str_FilterBluetooth">Bluetooth</sys:String>
+    <sys:String x:Key="Str_FilterDongle">2.4GHz Dongle</sys:String>
+    <sys:String x:Key="Str_FilterGamepad">Gamepad</sys:String>
+    <sys:String x:Key="Str_FilterOffline">Offline</sys:String>
+
+    <sys:String x:Key="Str_RenameEdit">Rename / Icon</sys:String>
+    <sys:String x:Key="Str_ViewHistory">View battery history</sys:String>
+    <sys:String x:Key="Str_MuteAlerts">Mute device alerts</sys:String>
+    <sys:String x:Key="Str_HideDevice">Hide device</sys:String>
+    <sys:String x:Key="Str_ShowHidden">Show hidden devices</sys:String>
+    <sys:String x:Key="Str_RemainingPrefix">Est.</sys:String>
+    <sys:String x:Key="Str_CollectingData">Collecting drain data</sys:String>
+
+    <sys:String x:Key="Str_MenuOpenFlyout">Open Quick Flyout</sys:String>
+    <sys:String x:Key="Str_MenuOpenHub">Open Device Hub</sys:String>
+    <sys:String x:Key="Str_MenuToggleTaskbarBar">Toggle Taskbar Battery Bar</sys:String>
+    <sys:String x:Key="Str_MenuToggleWidget">Toggle Desktop Widget</sys:String>
+    <sys:String x:Key="Str_MenuShowOverlay">Show Gaming Overlay</sys:String>
+    <sys:String x:Key="Str_MenuRefresh">Scan Devices Now</sys:String>
+    <sys:String x:Key="Str_MenuExit">Exit Peripheral Hub</sys:String>
+
+    <!-- History Page -->
+    <sys:String x:Key="Str_KpiBattery">Battery Level</sys:String>
+    <sys:String x:Key="Str_KpiRemaining">Est. Remaining</sys:String>
+    <sys:String x:Key="Str_KpiDrainRate">Drain Rate</sys:String>
+    <sys:String x:Key="Str_KpiChargeCycle">Charge Cycle</sys:String>
+    <sys:String x:Key="Str_RecentSessions">Recent Charging Sessions</sys:String>
+    <sys:String x:Key="Str_ExportCsv">Export CSV</sys:String>
+
+    <!-- Taskbar Bar, Widget & Overlay Page -->
+    <sys:String x:Key="Str_TaskbarSectionTitle">Taskbar Integration (Live Taskbar Bar &amp; App Pinning)</sys:String>
+    <sys:String x:Key="Str_TaskbarBarEnable">Show live battery bar directly on the Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarMode">Taskbar Bar Placement Mode</sys:String>
+    <sys:String x:Key="Str_TaskbarBarTransparent">Transparent background blending into Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarMaxDevices">Max devices shown on Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarOffsetX">Horizontal fine offset (px)</sys:String>
+    <sys:String x:Key="Str_LocateTaskbarBar">Bring to Front / Locate Bar</sys:String>
+    <sys:String x:Key="Str_ResetTaskbarBarPos">Reset Taskbar Bar Position</sys:String>
+    <sys:String x:Key="Str_PinAppToTaskbarBtn">Open Shortcut to Pin App to Taskbar</sys:String>
+
+    <sys:String x:Key="Str_WidgetSectionTitle">Desktop Slim Battery Widget</sys:String>
+    <sys:String x:Key="Str_WidgetEnable">Show slim floating bar on Desktop</sys:String>
+    <sys:String x:Key="Str_WidgetLock">Lock position &amp; click-through</sys:String>
+    <sys:String x:Key="Str_WidgetLowOnly">Show only low-battery devices</sys:String>
+    <sys:String x:Key="Str_WidgetOrient">Orientation</sys:String>
+    <sys:String x:Key="Str_WidgetOpacity">Opacity</sys:String>
+    <sys:String x:Key="Str_ResetWidgetPos">Reset Widget Position</sys:String>
+
+    <sys:String x:Key="Str_OverlaySectionTitle">Fullscreen Gaming HUD Overlay</sys:String>
+    <sys:String x:Key="Str_OverlayEnable">Enable global hotkey HUD overlay (zero focus steal)</sys:String>
+    <sys:String x:Key="Str_OverlayHotkey">Global Hotkey</sys:String>
+    <sys:String x:Key="Str_OverlayCorner">Screen Corner</sys:String>
+    <sys:String x:Key="Str_OverlayDuration">Display Duration (sec)</sys:String>
+    <sys:String x:Key="Str_TestOverlay">Test Gaming Overlay Now</sys:String>
+
+    <!-- Alerts Page -->
+    <sys:String x:Key="Str_SnoozeDuration">Snooze Duration</sys:String>
+    <sys:String x:Key="Str_NotifyFullCharge">Notify when device reaches 100% full charge</sys:String>
+    <sys:String x:Key="Str_RespectQuietHours">Respect Windows Focus Assist / Quiet Hours</sys:String>
+    <sys:String x:Key="Str_SendTestToast">Send Test Windows Toast</sys:String>
+    <sys:String x:Key="Str_PerDeviceAlerts">Per-Device Notification Controls</sys:String>
+
+    <!-- Settings & Shell Page -->
+    <sys:String x:Key="Str_AppearanceHeader">Appearance &amp; Windows 11 Sync</sys:String>
+    <sys:String x:Key="Str_AppTheme">App Theme</sys:String>
+    <sys:String x:Key="Str_WindowMaterial">Window Material (Mica / Acrylic)</sys:String>
+    <sys:String x:Key="Str_Language">Language / Ngôn ngữ</sys:String>
+    <sys:String x:Key="Str_ShellHeader">Taskbar, Seelen UI &amp; Windhawk Integration</sys:String>
+    <sys:String x:Key="Str_TrayStyle">System Tray Icon Style</sys:String>
+    <sys:String x:Key="Str_TrayTarget">Tray Icon Target</sys:String>
+    <sys:String x:Key="Str_TrayContrast">Tray &amp; Taskbar Text Contrast</sys:String>
+    <sys:String x:Key="Str_FlyoutAnchor">Flyout Anchor (Seelen UI / Windhawk)</sys:String>
+    <sys:String x:Key="Str_PinAction">Pinned Taskbar Icon Click</sys:String>
+    <sys:String x:Key="Str_TaskbarProgress">Show battery progress bar on Taskbar icon when Hub is open</sys:String>
+    <sys:String x:Key="Str_RegisterShortcut">Register Start Menu Shortcut (for Pin to taskbar)</sys:String>
+    <sys:String x:Key="Str_SysHeader">Startup &amp; Hardware Protocols</sys:String>
+    <sys:String x:Key="Str_LaunchStartup">Launch automatically at Windows startup</sys:String>
+    <sys:String x:Key="Str_Enable24GHz">Enable 2.4GHz USB Dongle scan (Logitech, Razer, SteelSeries, Corsair, Keychron)</sys:String>
+    <sys:String x:Key="Str_EnableBleGatt">Enable direct BLE GATT Battery Service probe (0x180F)</sys:String>
+    <sys:String x:Key="Str_EnableDemo">Enable Demo Devices Mode (preview without physical hardware)</sys:String>
+    <sys:String x:Key="Str_PollInterval">Background Poll Interval</sys:String>
+    <sys:String x:Key="Str_DiagTitle">Hardware Scan Diagnostics</sys:String>
+    <sys:String x:Key="Str_CopyLog">Copy Log</sys:String>
+</ResourceDictionary>

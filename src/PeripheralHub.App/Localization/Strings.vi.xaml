@@ -1,0 +1,115 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <sys:String x:Key="Str_AppTitle">Peripheral Battery &amp; Device Hub</sys:String>
+    <sys:String x:Key="Str_AppSubtitle">1 bảng điều khiển nhẹ chuẩn Windows 11 cho mọi thiết bị ngoại vi</sys:String>
+    <sys:String x:Key="Str_Connected">Đang kết nối</sys:String>
+    <sys:String x:Key="Str_PairedOffline">Đã ghép nối / Ngoại tuyến</sys:String>
+    <sys:String x:Key="Str_Charging">Đang sạc</sys:String>
+    <sys:String x:Key="Str_Full">Sạc đầy</sys:String>
+    <sys:String x:Key="Str_Connect">Kết nối</sys:String>
+    <sys:String x:Key="Str_Disconnect">Ngắt kết nối</sys:String>
+    <sys:String x:Key="Str_Connecting">Đang kết nối...</sys:String>
+    <sys:String x:Key="Str_PinToTray">Ghim lên khay hệ thống</sys:String>
+    <sys:String x:Key="Str_Unpin">Bỏ ghim</sys:String>
+    <sys:String x:Key="Str_Refresh">Quét lại thiết bị</sys:String>
+    <sys:String x:Key="Str_OpenHub">Mở Device Hub</sys:String>
+    <sys:String x:Key="Str_ToggleWidget">Bật/tắt Widget Desktop</sys:String>
+    <sys:String x:Key="Str_ToggleTaskbarBar">Gắn / Gỡ khỏi Taskbar</sys:String>
+    <sys:String x:Key="Str_DemoActive">Đang bật chế độ Demo — gắn chuột/tai nghe thật hoặc tắt Demo trong Cài đặt</sys:String>
+    <sys:String x:Key="Str_NoDevices">Chưa phát hiện thiết bị ngoại vi hỗ trợ báo pin</sys:String>
+    <sys:String x:Key="Str_NoDevicesHint">Hãy bật Bluetooth, cắm đầu thu USB 2.4GHz hoặc bật Chế độ Demo trong Cài đặt để trải nghiệm.</sys:String>
+    <sys:String x:Key="Str_EnableDemoNow">Bật chế độ Demo xem thử</sys:String>
+    <sys:String x:Key="Str_OpenBtSettings">Mở Windows Bluetooth Settings</sys:String>
+
+    <sys:String x:Key="Str_NavDevices">Thiết bị</sys:String>
+    <sys:String x:Key="Str_NavHistory">Lịch sử &amp; Dự báo</sys:String>
+    <sys:String x:Key="Str_NavWidget">Taskbar &amp; Widget</sys:String>
+    <sys:String x:Key="Str_NavAlerts">Cảnh báo pin</sys:String>
+    <sys:String x:Key="Str_NavSettings">Cài đặt &amp; Shell</sys:String>
+
+    <sys:String x:Key="Str_FilterAll">Tất cả</sys:String>
+    <sys:String x:Key="Str_FilterBluetooth">Bluetooth</sys:String>
+    <sys:String x:Key="Str_FilterDongle">Dongle 2.4GHz</sys:String>
+    <sys:String x:Key="Str_FilterGamepad">Tay cầm</sys:String>
+    <sys:String x:Key="Str_FilterOffline">Ngoại tuyến</sys:String>
+
+    <sys:String x:Key="Str_RenameEdit">Đổi tên / Đổi icon</sys:String>
+    <sys:String x:Key="Str_ViewHistory">Xem lịch sử pin</sys:String>
+    <sys:String x:Key="Str_MuteAlerts">Tắt cảnh báo thiết bị này</sys:String>
+    <sys:String x:Key="Str_HideDevice">Ẩn thiết bị</sys:String>
+    <sys:String x:Key="Str_ShowHidden">Hiện thiết bị đã ẩn</sys:String>
+    <sys:String x:Key="Str_RemainingPrefix">Còn khoảng</sys:String>
+    <sys:String x:Key="Str_CollectingData">Đang thu thập dữ liệu ước lượng</sys:String>
+
+    <sys:String x:Key="Str_MenuOpenFlyout">Mở bảng Quick Flyout</sys:String>
+    <sys:String x:Key="Str_MenuOpenHub">Mở Device Hub</sys:String>
+    <sys:String x:Key="Str_MenuToggleTaskbarBar">Bật / Tắt thanh pin gắn Taskbar</sys:String>
+    <sys:String x:Key="Str_MenuToggleWidget">Hiện / Ẩn Widget Desktop</sys:String>
+    <sys:String x:Key="Str_MenuShowOverlay">Hiện Overlay ngay</sys:String>
+    <sys:String x:Key="Str_MenuRefresh">Quét lại thiết bị</sys:String>
+    <sys:String x:Key="Str_MenuExit">Thoát Peripheral Hub</sys:String>
+
+    <!-- History Page -->
+    <sys:String x:Key="Str_KpiBattery">Mức pin hiện tại</sys:String>
+    <sys:String x:Key="Str_KpiRemaining">Ước tính còn lại</sys:String>
+    <sys:String x:Key="Str_KpiDrainRate">Tốc độ hao pin</sys:String>
+    <sys:String x:Key="Str_KpiChargeCycle">Chu kỳ sạc</sys:String>
+    <sys:String x:Key="Str_RecentSessions">Các phiên sạc gần đây</sys:String>
+    <sys:String x:Key="Str_ExportCsv">Xuất CSV</sys:String>
+
+    <!-- Taskbar Bar, Widget & Overlay Page -->
+    <sys:String x:Key="Str_TaskbarSectionTitle">Gắn lên Taskbar (Thanh pin trực tiếp &amp; Ghim ứng dụng)</sys:String>
+    <sys:String x:Key="Str_TaskbarBarEnable">Hiển thị thanh pin trực tiếp trên thanh Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarMode">Vị trí hiển thị trên Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarTransparent">Nền trong suốt hòa hợp theo màu Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarMaxDevices">Số thiết bị tối đa hiển thị trên Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarOffsetX">Tinh chỉnh vị trí ngang (px)</sys:String>
+    <sys:String x:Key="Str_LocateTaskbarBar">Đưa lên trên / Tìm thanh pin</sys:String>
+    <sys:String x:Key="Str_ResetTaskbarBarPos">Đặt lại vị trí Taskbar Bar</sys:String>
+    <sys:String x:Key="Str_PinAppToTaskbarBtn">Mở Shortcut để ghim app lên Taskbar (Pin to taskbar)</sys:String>
+
+    <sys:String x:Key="Str_WidgetSectionTitle">Widget thanh pin nổi trên Desktop</sys:String>
+    <sys:String x:Key="Str_WidgetEnable">Hiển thị thanh pin siêu mỏng trên Desktop</sys:String>
+    <sys:String x:Key="Str_WidgetLock">Khóa vị trí &amp; xuyên chuột (Click-Through)</sys:String>
+    <sys:String x:Key="Str_WidgetLowOnly">Chỉ hiển thị thiết bị sắp hết pin</sys:String>
+    <sys:String x:Key="Str_WidgetOrient">Hướng hiển thị</sys:String>
+    <sys:String x:Key="Str_WidgetOpacity">Độ trong suốt</sys:String>
+    <sys:String x:Key="Str_ResetWidgetPos">Đặt lại vị trí Widget</sys:String>
+
+    <sys:String x:Key="Str_OverlaySectionTitle">Overlay HUD khi chơi game toàn màn hình</sys:String>
+    <sys:String x:Key="Str_OverlayEnable">Bật phím tắt gọi HUD xem pin nhanh (không mất focus game)</sys:String>
+    <sys:String x:Key="Str_OverlayHotkey">Phím tắt toàn cục</sys:String>
+    <sys:String x:Key="Str_OverlayCorner">Góc màn hình</sys:String>
+    <sys:String x:Key="Str_OverlayDuration">Thời gian tự ẩn (giây)</sys:String>
+    <sys:String x:Key="Str_TestOverlay">Hiện thử Overlay ngay</sys:String>
+
+    <!-- Alerts Page -->
+    <sys:String x:Key="Str_SnoozeDuration">Thời gian nhắc lại (Snooze)</sys:String>
+    <sys:String x:Key="Str_NotifyFullCharge">Thông báo khi thiết bị sạc đầy 100%</sys:String>
+    <sys:String x:Key="Str_RespectQuietHours">Tôn trọng chế độ Không làm phiền (Focus Assist)</sys:String>
+    <sys:String x:Key="Str_SendTestToast">Gửi thử thông báo Windows 11</sys:String>
+    <sys:String x:Key="Str_PerDeviceAlerts">Tùy chỉnh thông báo theo từng thiết bị</sys:String>
+
+    <!-- Settings & Shell Page -->
+    <sys:String x:Key="Str_AppearanceHeader">Giao diện &amp; Đồng bộ Windows 11</sys:String>
+    <sys:String x:Key="Str_AppTheme">Chủ đề ứng dụng (Sáng / Tối)</sys:String>
+    <sys:String x:Key="Str_WindowMaterial">Hiệu ứng nền cửa sổ (Mica / Acrylic)</sys:String>
+    <sys:String x:Key="Str_Language">Ngôn ngữ / Language</sys:String>
+    <sys:String x:Key="Str_ShellHeader">Tích hợp Taskbar, Seelen UI &amp; Windhawk</sys:String>
+    <sys:String x:Key="Str_TrayStyle">Kiểu biểu tượng ở System Tray</sys:String>
+    <sys:String x:Key="Str_TrayTarget">Thiết bị hiển thị trên Tray</sys:String>
+    <sys:String x:Key="Str_TrayContrast">Màu chữ trên Tray &amp; Taskbar</sys:String>
+    <sys:String x:Key="Str_FlyoutAnchor">Vị trí neo Quick Flyout (Seelen UI / Windhawk)</sys:String>
+    <sys:String x:Key="Str_PinAction">Hành động khi bấm icon ghim trên Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarProgress">Hiện thanh tiến trình % pin trên icon Taskbar khi mở Hub</sys:String>
+    <sys:String x:Key="Str_RegisterShortcut">Tạo Shortcut Start Menu để Pin to taskbar</sys:String>
+    <sys:String x:Key="Str_SysHeader">Khởi động &amp; Giao thức phần cứng</sys:String>
+    <sys:String x:Key="Str_LaunchStartup">Tự động chạy cùng Windows</sys:String>
+    <sys:String x:Key="Str_Enable24GHz">Quét đầu thu USB 2.4GHz (Logitech, Razer, SteelSeries, Corsair, Keychron)</sys:String>
+    <sys:String x:Key="Str_EnableBleGatt">Thăm dò trực tiếp BLE GATT Battery Service (0x180F)</sys:String>
+    <sys:String x:Key="Str_EnableDemo">Bật Chế độ Demo (xem thử khi chưa gắn thiết bị thật)</sys:String>
+    <sys:String x:Key="Str_PollInterval">Chu kỳ quét nền</sys:String>
+    <sys:String x:Key="Str_DiagTitle">Nhật ký chẩn đoán phần cứng</sys:String>
+    <sys:String x:Key="Str_CopyLog">Sao chép Log</sys:String>
+</ResourceDictionary>

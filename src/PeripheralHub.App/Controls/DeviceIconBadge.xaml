@@ -1,0 +1,27 @@
+<UserControl x:Class="PeripheralHub.App.Controls.DeviceIconBadge"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Width="36" Height="36">
+        <Border x:Name="TileBorder"
+                Background="{DynamicResource ControlSubtleFillBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+            <TextBlock x:Name="GlyphText"
+                       FontFamily="{StaticResource FluentIconFont}"
+                       FontSize="17"
+                       Foreground="{DynamicResource TextPrimaryBrush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+        </Border>
+        <Ellipse x:Name="StatusDot"
+                 Width="9"
+                 Height="9"
+                 HorizontalAlignment="Right"
+                 VerticalAlignment="Bottom"
+                 Margin="0,0,-2,-2"
+                 Stroke="{DynamicResource AppSolidSurfaceBrush}"
+                 StrokeThickness="1.5"
+                 Fill="{DynamicResource BatteryGoodBrush}" />
+    </Grid>
+</UserControl>

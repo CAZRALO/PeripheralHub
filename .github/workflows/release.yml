@@ -1,0 +1,78 @@
+name: Release Build & Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: false
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore & Test
+        run: |
+          dotnet restore PeripheralHub.sln
+          dotnet test PeripheralHub.sln -c Release --verbosity normal
+
+      - name: Build & Package Windows x64 Release
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 -SkipTests
+          $zip = Get-Item "dist/PeripheralHub-v1.0-win-x64.zip"
+          $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
+          "$hash  $($zip.Name)" | Out-File -FilePath "dist/SHA256SUMS.txt" -Encoding ascii
+          "ZIP_HASH=$hash" >> $env:GITHUB_ENV
+          "ZIP_SIZE_MB=$([Math]::Round($zip.Length / 1MB, 2))" >> $env:GITHUB_ENV
+
+      - name: Prepare Release Notes
+        shell: pwsh
+        run: |
+          $notes = Get-Content "RELEASE_NOTES.md" -Raw
+          $checksumBlock = @"
+
+---
+
+## Verification & Checksum (`PeripheralHub-v1.0-win-x64.zip`)
+- **Size**: `${{ env.ZIP_SIZE_MB }} MB`
+- **SHA-256**: `${{ env.ZIP_HASH }}`
+"@
+          ($notes + $checksumBlock) | Out-File -FilePath "dist/RELEASE_BODY.md" -Encoding utf8
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "${{ inputs.tag }}" }
+          if (-not $tag) { $tag = "v1.0.0" }
+          $title = "Peripheral Battery & Device Hub $tag — Official Windows 11 Release"
+
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release edit $tag --title $title --notes-file "dist/RELEASE_BODY.md"
+            gh release upload $tag "dist/PeripheralHub-v1.0-win-x64.zip" "dist/SHA256SUMS.txt" --clobber
+          } else {
+            gh release create $tag `
+              "dist/PeripheralHub-v1.0-win-x64.zip" `
+              "dist/SHA256SUMS.txt" `
+              --title $title `
+              --notes-file "dist/RELEASE_BODY.md"
+          }

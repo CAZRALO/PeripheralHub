@@ -1,0 +1,25 @@
+<Window x:Class="PeripheralHub.App.Views.TaskbarBatteryBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Peripheral Hub Taskbar Bar"
+        Height="34"
+        SizeToContent="Width"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        ResizeMode="NoResize">
+    <Border x:Name="BarBorder"
+            CornerRadius="8"
+            BorderThickness="1"
+            Padding="10,4"
+            Cursor="Hand"
+            MouseEnter="OnMouseEnter"
+            MouseLeave="OnMouseLeave"
+            MouseLeftButtonDown="OnMouseLeftDown"
+            MouseLeftButtonUp="OnMouseLeftUp">
+        <StackPanel x:Name="ItemsHost" Orientation="Horizontal" VerticalAlignment="Center" />
+    </Border>
+</Window>

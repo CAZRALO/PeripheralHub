@@ -1,0 +1,33 @@
+<Window x:Class="PeripheralHub.App.Views.GamingOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Peripheral Hub Gaming HUD"
+        Width="310"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        IsHitTestVisible="False"
+        ResizeMode="NoResize">
+    <Border Background="{DynamicResource OverlaySurfaceBrush}"
+            BorderBrush="{DynamicResource CardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            Padding="14,12">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource FluentIconFont}" FontSize="14"
+                           Foreground="{DynamicResource AppAccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0" />
+                <TextBlock Text="Peripheral Battery HUD"
+                           FontFamily="{StaticResource FluentDisplayFont}"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}" />
+            </StackPanel>
+            <StackPanel x:Name="RowsHost" />
+        </StackPanel>
+    </Border>
+</Window>

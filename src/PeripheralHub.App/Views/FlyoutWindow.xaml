@@ -1,0 +1,166 @@
+<Window x:Class="PeripheralHub.App.Views.FlyoutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:controls="clr-namespace:PeripheralHub.App.Controls"
+        Title="Peripheral Battery Quick Flyout"
+        Width="372"
+        SizeToContent="Height"
+        MaxHeight="600"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        AllowsTransparency="False"
+        Background="Transparent">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0" GlassFrameThickness="-1" ResizeBorderThickness="0" CornerRadius="12" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Border x:Name="RootSurface"
+            Background="{DynamicResource AppSurfaceBrush}"
+            Padding="14,12,14,10">
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="SlideTransform" Y="0" X="0" />
+        </Border.RenderTransform>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Grid Grid.Row="0" Margin="2,0,2,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="26" Height="26" CornerRadius="6" Background="{DynamicResource AppAccentBrush}" Margin="0,0,9,0">
+                        <TextBlock Text="&#xE83F;" FontFamily="{StaticResource FluentIconFont}" FontSize="13.5"
+                                   Foreground="{DynamicResource AppAccentTextOnBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Peripheral Hub"
+                                   FontFamily="{StaticResource FluentDisplayFont}"
+                                   FontSize="14.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock x:Name="SummaryText"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="RefreshBtn" Style="{StaticResource FluentIconButtonStyle}" Click="OnRefreshClick" ToolTip="{DynamicResource Str_Refresh}">
+                        <TextBlock Text="&#xE72C;" FontFamily="{StaticResource FluentIconFont}" FontSize="13.5" />
+                    </Button>
+                    <Button x:Name="TaskbarPinBtn" Style="{StaticResource FluentIconButtonStyle}" Click="OnToggleTaskbarBarClick" ToolTip="{DynamicResource Str_ToggleTaskbarBar}">
+                        <TextBlock Text="&#xE718;" FontFamily="{StaticResource FluentIconFont}" FontSize="13.5" />
+                    </Button>
+                    <Button x:Name="WidgetBtn" Style="{StaticResource FluentIconButtonStyle}" Click="OnToggleWidgetClick" ToolTip="{DynamicResource Str_ToggleWidget}">
+                        <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource FluentIconFont}" FontSize="13.5" />
+                    </Button>
+                    <Button x:Name="OpenHubBtn" Style="{StaticResource FluentIconButtonStyle}" Click="OnOpenHubClick" ToolTip="{DynamicResource Str_OpenHub}">
+                        <TextBlock Text="&#xE713;" FontFamily="{StaticResource FluentIconFont}" FontSize="13.5" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Demo Mode Banner -->
+            <Border x:Name="DemoBanner"
+                    Grid.Row="1"
+                    Visibility="Collapsed"
+                    Background="{DynamicResource CardSubtleSurfaceBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="10,6"
+                    Margin="0,0,0,8">
+                <TextBlock x:Name="DemoBannerText"
+                           Text="{DynamicResource Str_DemoActive}"
+                           FontSize="11.5"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+            </Border>
+
+            <!-- Scrollable Device Cards -->
+            <ScrollViewer Grid.Row="2"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          MaxHeight="440">
+                <StackPanel>
+                    <!-- Empty State -->
+                    <Border x:Name="EmptyStateCard"
+                            Visibility="Collapsed"
+                            Style="{StaticResource FluentCardStyle}"
+                            Margin="0,2,0,8">
+                        <StackPanel HorizontalAlignment="Center" Margin="6,10">
+                            <TextBlock Text="&#xE702;" FontFamily="{StaticResource FluentIconFont}" FontSize="28"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                            <TextBlock Text="{DynamicResource Str_NoDevices}"
+                                       FontWeight="SemiBold" FontSize="13" TextAlignment="Center" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="{DynamicResource Str_NoDevicesHint}"
+                                       FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Button Style="{StaticResource FluentAccentButtonStyle}" Content="{DynamicResource Str_EnableDemoNow}"
+                                        Click="OnEnableDemoClick" Margin="0,0,6,0" />
+                                <Button Style="{StaticResource FluentSubtleButtonStyle}" Content="{DynamicResource Str_OpenBtSettings}"
+                                        Click="OnOpenWindowsBtClick" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Connected List -->
+                    <StackPanel x:Name="ConnectedPanel" />
+
+                    <!-- Offline / Paired Collapsible Section -->
+                    <Expander x:Name="OfflineExpander"
+                              Visibility="Collapsed"
+                              Margin="0,6,0,2"
+                              IsExpanded="False"
+                              Foreground="{DynamicResource TextSecondaryBrush}">
+                        <Expander.Header>
+                            <TextBlock x:Name="OfflineHeaderText"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </Expander.Header>
+                        <StackPanel x:Name="OfflinePanel" Margin="0,6,0,0" />
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Footer -->
+            <Border Grid.Row="3"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="2,8,2,0"
+                    Margin="0,6,0,0">
+                <Grid>
+                    <TextBlock x:Name="FooterStatusText"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               VerticalAlignment="Center" />
+                    <Button HorizontalAlignment="Right"
+                            Style="{StaticResource FluentSubtleButtonStyle}"
+                            Padding="10,4"
+                            Click="OnOpenHubClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{DynamicResource Str_OpenHub}" FontSize="11.5" />
+                            <TextBlock Text=" &#xE8A7;" FontFamily="{StaticResource FluentIconFont}" FontSize="10.5" Margin="4,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
