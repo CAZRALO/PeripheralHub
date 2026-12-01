@@ -32,30 +32,17 @@ jobs:
           dotnet restore PeripheralHub.sln
           dotnet test PeripheralHub.sln -c Release --verbosity normal
 
-      - name: Build & Package Windows x64 Release
+      - name: Build, Package & Prepare Release Notes
         shell: pwsh
         run: |
-          powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 -SkipTests
+          ./scripts/build-release.ps1 -SkipTests
           $zip = Get-Item "dist/PeripheralHub-v1.0-win-x64.zip"
           $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
-          "$hash  $($zip.Name)" | Out-File -FilePath "dist/SHA256SUMS.txt" -Encoding ascii
-          "ZIP_HASH=$hash" >> $env:GITHUB_ENV
-          "ZIP_SIZE_MB=$([Math]::Round($zip.Length / 1MB, 2))" >> $env:GITHUB_ENV
-
-      - name: Prepare Release Notes
-        shell: pwsh
-        run: |
-          $notes = Get-Content "RELEASE_NOTES.md" -Raw
-          $template = @'
-
----
-
-## Verification & Checksum (`PeripheralHub-v1.0-win-x64.zip`)
-- **Size**: `__SIZE__ MB`
-- **SHA-256**: `__HASH__`
-'@
-          $checksumBlock = $template.Replace('__SIZE__', $env:ZIP_SIZE_MB).Replace('__HASH__', $env:ZIP_HASH)
-          Set-Content -Path "dist/RELEASE_BODY.md" -Value ($notes + $checksumBlock) -Encoding UTF8
+          "$hash  $($zip.Name)" | Set-Content -Path "dist/SHA256SUMS.txt" -Encoding ascii
+          $sizeMb = [Math]::Round($zip.Length / 1MB, 2)
+          $notes = Get-Content "RELEASE_NOTES.md" -Raw -Encoding UTF8
+          $body = $notes + "`n---`n`n## Verification & Checksum (PeripheralHub-v1.0-win-x64.zip)`n- **Size**: $sizeMb MB`n- **SHA-256**: ``$hash```n"
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) "dist/RELEASE_BODY.md"), $body, [System.Text.UTF8Encoding]::new($false))
 
       - name: Publish GitHub Release
         env:
@@ -63,17 +50,17 @@ jobs:
         shell: pwsh
         run: |
           $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "${{ inputs.tag }}" }
-          if (-not $tag) { $tag = "v1.0.0" }
-          $title = "Peripheral Battery & Device Hub $tag — Official Windows 11 Release"
+          if ([string]::IsNullOrWhiteSpace($tag)) { $tag = "v1.0.0" }
+          $title = "Peripheral Battery & Device Hub $tag - Official Windows 11 Release"
 
-          $exists = gh release view $tag 2>$null
-          if ($LASTEXITCODE -eq 0) {
+          $ErrorActionPreference = "Continue"
+          gh release view $tag *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = "Stop"
+
+          if ($exists) {
             gh release edit $tag --title $title --notes-file "dist/RELEASE_BODY.md"
             gh release upload $tag "dist/PeripheralHub-v1.0-win-x64.zip" "dist/SHA256SUMS.txt" --clobber
           } else {
-            gh release create $tag `
-              "dist/PeripheralHub-v1.0-win-x64.zip" `
-              "dist/SHA256SUMS.txt" `
-              --title $title `
-              --notes-file "dist/RELEASE_BODY.md"
+            gh release create $tag "dist/PeripheralHub-v1.0-win-x64.zip" "dist/SHA256SUMS.txt" --title $title --notes-file "dist/RELEASE_BODY.md"
           }
