@@ -46,15 +46,16 @@ jobs:
         shell: pwsh
         run: |
           $notes = Get-Content "RELEASE_NOTES.md" -Raw
-          $checksumBlock = @"
+          $template = @'
 
 ---
 
 ## Verification & Checksum (`PeripheralHub-v1.0-win-x64.zip`)
-- **Size**: `${{ env.ZIP_SIZE_MB }} MB`
-- **SHA-256**: `${{ env.ZIP_HASH }}`
-"@
-          ($notes + $checksumBlock) | Out-File -FilePath "dist/RELEASE_BODY.md" -Encoding utf8
+- **Size**: `__SIZE__ MB`
+- **SHA-256**: `__HASH__`
+'@
+          $checksumBlock = $template.Replace('__SIZE__', $env:ZIP_SIZE_MB).Replace('__HASH__', $env:ZIP_HASH)
+          Set-Content -Path "dist/RELEASE_BODY.md" -Value ($notes + $checksumBlock) -Encoding UTF8
 
       - name: Publish GitHub Release
         env:
