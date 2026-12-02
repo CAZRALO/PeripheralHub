@@ -128,6 +128,10 @@ internal static class Win32HidInterop
 
     [DllImport("hid.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool HidD_GetManufacturerString(SafeFileHandle hidDeviceObject, char[] buffer, uint bufferLengthBytes);
+
+    [DllImport("hid.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool HidD_GetSerialNumberString(SafeFileHandle hidDeviceObject, char[] buffer, uint bufferLengthBytes);
 
     [DllImport("hid.dll", SetLastError = true)]

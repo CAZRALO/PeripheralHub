@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using PeripheralHub.App.Controls;
 using PeripheralHub.App.Converters;
 using PeripheralHub.App.Native;
@@ -17,7 +19,9 @@ public partial class FlyoutWindow : Window
     private readonly Action<string?> _openHubAction;
     private readonly Action _toggleWidgetAction;
     private DateTime _lastHiddenUtc = DateTime.MinValue;
+    private DateTime _lastOpenedUtc = DateTime.MinValue;
     private bool _suppressDeactivate;
+    private string _lastCardsSignature = string.Empty;
 
     internal FlyoutWindow(
         DeviceMonitorCoordinator coordinator,
@@ -38,9 +42,30 @@ public partial class FlyoutWindow : Window
         Deactivated += (_, _) =>
         {
             if (_suppressDeactivate || !IsVisible) return;
+            if ((DateTime.UtcNow - _lastOpenedUtc).TotalMilliseconds < 350) return;
             HideWithDebounce();
         };
 
+        PreviewKeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                HideWithDebounce();
+            }
+            else if (e.Key == Key.F5)
+            {
+                e.Handled = true;
+                RefreshBtn.IsEnabled = false;
+                await _coordinator.ScanNowAsync();
+                RefreshBtn.IsEnabled = true;
+            }
+        };
+
+        _coordinator.ScanStateChanged += () =>
+        {
+            if (IsVisible) UpdateHeaderSummary();
+        };
         _coordinator.DevicesUpdated += () =>
         {
             if (IsVisible) RebuildCards();
@@ -50,12 +75,12 @@ public partial class FlyoutWindow : Window
             if (IsVisible)
             {
                 DwmHelper.ApplyFluentBackdrop(this, _coordinator.ThemeService.IsAppDarkMode, _coordinator.Settings.Backdrop, isTransientFlyout: true);
-                RebuildCards();
+                RebuildCards(force: true);
             }
         };
     }
 
-    public void ToggleNearTrayOrTaskbar(bool fromTaskbarPin = false)
+    public void ToggleNearTrayOrTaskbar(bool fromTaskbarPin = false, ScreenRect? anchorRectDips = null)
     {
         if (IsVisible)
         {
@@ -63,14 +88,14 @@ public partial class FlyoutWindow : Window
             return;
         }
 
-        // Prevent immediate reopen when user clicked tray icon to dismiss via Deactivated
+        // Prevent immediate reopen when user clicked tray icon or taskbar pill to dismiss via Deactivated
         if ((DateTime.UtcNow - _lastHiddenUtc).TotalMilliseconds < 250)
             return;
 
-        ShowAtSmartAnchor(fromTaskbarPin);
+        ShowAtSmartAnchor(fromTaskbarPin, anchorRectDips);
     }
 
-    public void ShowAtSmartAnchor(bool fromTaskbarPin = false)
+    public void ShowAtSmartAnchor(bool fromTaskbarPin = false, ScreenRect? anchorRectDips = null)
     {
         RebuildCards();
         UpdateLayout();
@@ -87,30 +112,37 @@ public partial class FlyoutWindow : Window
             Width,
             estHeight,
             pref,
-            out TaskbarEdge edge);
+            out TaskbarEdge edge,
+            anchorRectDips);
 
         Left = pos.X;
         Top = pos.Y;
 
-        Opacity = 0;
+        BeginAnimation(OpacityProperty, null);
+        Opacity = 1;
+
+        _suppressDeactivate = true;
+        _lastOpenedUtc = DateTime.UtcNow;
+
         Show();
-        Activate();
+        DwmHelper.ForceForegroundWindow(this);
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => _suppressDeactivate = false);
 
         DwmHelper.ApplyFluentBackdrop(this, _coordinator.ThemeService.IsAppDarkMode, _coordinator.Settings.Backdrop, isTransientFlyout: true);
 
-        // Smooth Windows 11 entrance animation from the taskbar edge
+        // Smooth Windows 11 entrance animation from the taskbar edge (FillBehavior.Stop preserves Opacity=1)
         double startX = edge == TaskbarEdge.Left ? -14 : edge == TaskbarEdge.Right ? 14 : 0;
         double startY = edge == TaskbarEdge.Top ? -14 : edge == TaskbarEdge.Bottom ? 14 : 10;
 
-        SlideTransform.X = startX;
-        SlideTransform.Y = startY;
+        SlideTransform.X = 0;
+        SlideTransform.Y = 0;
 
         var dur = TimeSpan.FromMilliseconds(160);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-        SlideTransform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(startX, 0, dur) { EasingFunction = ease });
-        SlideTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(startY, 0, dur) { EasingFunction = ease });
-        BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(130)));
+        SlideTransform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(startX, 0, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        SlideTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(startY, 0, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0.05, 1, TimeSpan.FromMilliseconds(130)) { FillBehavior = FillBehavior.Stop });
     }
 
     private void HideWithDebounce()
@@ -120,21 +152,38 @@ public partial class FlyoutWindow : Window
         DwmHelper.TrimWorkingSet();
     }
 
-    private void RebuildCards()
+    private void UpdateHeaderSummary()
+    {
+        bool vi = _coordinator.LocalizationService.IsVietnamese;
+        var visibleDevices = _coordinator.Devices.Where(d => !d.IsHidden).ToList();
+        int connectedCount = visibleDevices.Count(d => d.IsConnected);
+        int offlineCount = visibleDevices.Count(d => !d.IsConnected && d.IsPaired);
+
+        DemoBanner.Visibility = _coordinator.Settings.EnableDemoMode ? Visibility.Visible : Visibility.Collapsed;
+        SummaryText.Text = _coordinator.IsScanning
+            ? (vi ? "Đang quét thiết bị..." : "Scanning peripherals...")
+            : (vi ? $"{connectedCount} đang kết nối · {offlineCount} ngoại tuyến" : $"{connectedCount} connected · {offlineCount} offline");
+
+        FooterStatusText.Text = _coordinator.LastScanUtc is { } ts
+            ? (vi ? $"Cập nhật lúc {ts.ToLocalTime():HH:mm:ss}" : $"Updated {ts.ToLocalTime():HH:mm:ss}")
+            : string.Empty;
+    }
+
+    private void RebuildCards(bool force = false)
     {
         bool vi = _coordinator.LocalizationService.IsVietnamese;
         var visibleDevices = _coordinator.Devices.Where(d => !d.IsHidden).ToList();
         var connected = visibleDevices.Where(d => d.IsConnected).ToList();
         var offline = visibleDevices.Where(d => !d.IsConnected && d.IsPaired).ToList();
 
-        DemoBanner.Visibility = _coordinator.Settings.EnableDemoMode ? Visibility.Visible : Visibility.Collapsed;
-        SummaryText.Text = _coordinator.IsScanning
-            ? (vi ? "Đang quét thiết bị..." : "Scanning peripherals...")
-            : (vi ? $"{connected.Count} đang kết nối · {offline.Count} ngoại tuyến" : $"{connected.Count} connected · {offline.Count} offline");
+        UpdateHeaderSummary();
 
-        FooterStatusText.Text = _coordinator.LastScanUtc is { } ts
-            ? (vi ? $"Cập nhật lúc {ts.ToLocalTime():HH:mm:ss}" : $"Updated {ts.ToLocalTime():HH:mm:ss}")
-            : string.Empty;
+        string sig = $"{vi}|{_coordinator.ThemeService.IsAppDarkMode}|{_coordinator.Settings.LowBatteryThreshold}|{_coordinator.Settings.CriticalBatteryThreshold}|" +
+                     string.Join(';', visibleDevices.Select(d =>
+                         $"{d.Id}={d.DisplayName}:{(int)d.EffectiveKind}:{d.IsConnected}:{d.BatteryPercent}:{(int)d.ChargingState}:{d.IsPinned}:{d.IsDualMode}:{d.LastKnownBatteryPercent}"));
+        if (!force && sig == _lastCardsSignature)
+            return;
+        _lastCardsSignature = sig;
 
         ConnectedPanel.Children.Clear();
         OfflinePanel.Children.Clear();
@@ -147,6 +196,8 @@ public partial class FlyoutWindow : Window
         if (offline.Count > 0)
         {
             OfflineExpander.Visibility = Visibility.Visible;
+            if (connected.Count == 0)
+                OfflineExpander.IsExpanded = true;
             OfflineHeaderText.Text = vi
                 ? $"Đã ghép nối / Ngoại tuyến ({offline.Count})"
                 : $"Paired / Offline ({offline.Count})";
@@ -220,6 +271,7 @@ public partial class FlyoutWindow : Window
         infoStack.Children.Add(nameRow);
 
         var subRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
+        string badgeLabel = dev.IsDualMode ? $"{dev.TransportBadge} · Dual-Mode" : dev.TransportBadge;
         subRow.Children.Add(new Border
         {
             Background = (Brush)FindResource("BadgeNeutralFillBrush"),
@@ -228,7 +280,7 @@ public partial class FlyoutWindow : Window
             Margin = new Thickness(0, 0, 6, 0),
             Child = new TextBlock
             {
-                Text = dev.TransportBadge,
+                Text = badgeLabel,
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = (Brush)FindResource("TextSecondaryBrush")
@@ -256,11 +308,40 @@ public partial class FlyoutWindow : Window
                 VerticalAlignment = VerticalAlignment.Center
             });
         }
-        else if (!dev.IsConnected)
+        else if (dev.IsConnected && !dev.BatteryPercent.HasValue)
         {
+            string noPctTxt = dev.ProviderName == "2.4GHz Passive HID"
+                ? (vi ? "Di chuyển chuột để đọc % pin" : "Move device to read battery %")
+                : (vi ? "Kết nối ổn định (chưa hỗ trợ %)" : "Connected (no battery telemetry)");
             subRow.Children.Add(new TextBlock
             {
-                Text = vi ? "Chưa kết nối" : "Offline",
+                Text = noPctTxt,
+                FontSize = 11,
+                Foreground = (Brush)FindResource("TextTertiaryBrush"),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+        }
+        else if (dev.IsConnected && dev.BatteryPercent.HasValue)
+        {
+            string learnTxt = dev.VoltageMillivolts is { } mv
+                ? $"{mv}mV · {(vi ? "Đang học mức hao" : "Learning drain")}"
+                : (vi ? "Đang học tốc độ hao pin" : "Learning drain rate");
+            subRow.Children.Add(new TextBlock
+            {
+                Text = learnTxt,
+                FontSize = 11,
+                Foreground = (Brush)FindResource("TextTertiaryBrush"),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+        }
+        else if (!dev.IsConnected)
+        {
+            string offlineText = dev.LastKnownBatteryPercent is { } lastPct
+                ? (vi ? $"Ngoại tuyến · Pin gần nhất {lastPct}%" : $"Offline · Last {lastPct}%")
+                : (vi ? "Chưa kết nối" : "Offline");
+            subRow.Children.Add(new TextBlock
+            {
+                Text = offlineText,
                 FontSize = 11,
                 Foreground = (Brush)FindResource("TextTertiaryBrush"),
                 VerticalAlignment = VerticalAlignment.Center
@@ -303,11 +384,11 @@ public partial class FlyoutWindow : Window
             toggleBtn.Click += async (_, _) =>
             {
                 toggleBtn.IsEnabled = false;
+                FooterStatusText.Text = vi ? "Đang xử lý kết nối..." : "Updating connection...";
                 var res = await _coordinator.ToggleConnectionAsync(dev);
-                if (!res.Success && res.SuggestSettingsFallback)
-                {
-                    FooterStatusText.Text = res.Message;
-                }
+                FooterStatusText.Text = res.Success
+                    ? (vi ? (dev.IsConnected ? $"Đã ngắt {dev.DisplayName}" : $"Đã kết nối {dev.DisplayName}") : res.Message)
+                    : (vi ? $"Không thể đổi trạng thái: {res.Message}" : res.Message);
                 toggleBtn.IsEnabled = true;
             };
             rightStack.Children.Add(toggleBtn);
@@ -367,7 +448,14 @@ public partial class FlyoutWindow : Window
                 if (dlg.ShowDialog() == true)
                 {
                     await _coordinator.SaveDeviceCustomizationAsync(
-                        dev.Id, dlg.ResultCustomName, dlg.ResultCustomKind, dlg.ResultIsHidden, dlg.ResultNotificationsEnabled);
+                        dev.Id,
+                        dlg.ResultCustomName,
+                        dlg.ResultCustomKind,
+                        dlg.ResultIsHidden,
+                        dlg.ResultNotificationsEnabled,
+                        dlg.ResultCustomLowThreshold,
+                        dlg.ResultCustomCriticalThreshold,
+                        dlg.ResultClearCustomThresholds);
                 }
             }
             finally

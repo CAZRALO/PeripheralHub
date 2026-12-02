@@ -63,6 +63,14 @@
     <sys:String x:Key="Str_TaskbarBarEnable">Hiển thị thanh pin trực tiếp trên thanh Taskbar</sys:String>
     <sys:String x:Key="Str_TaskbarBarMode">Vị trí hiển thị trên Taskbar</sys:String>
     <sys:String x:Key="Str_TaskbarBarTransparent">Nền trong suốt hòa hợp theo màu Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarShowName">Hiển thị tên thiết bị ngay trên Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarShowMiniBar">Hiển thị thanh pin mini dưới mỗi thiết bị</sys:String>
+    <sys:String x:Key="Str_TaskbarBarOnlyBattery">Chỉ hiện thiết bị có báo % pin trên Taskbar (nếu có)</sys:String>
+    <sys:String x:Key="Str_TaskbarBarDisplayMode">Kiểu hiển thị nội dung trên Taskbar</sys:String>
+    <sys:String x:Key="Str_HubKpiConnected">Đang kết nối</sys:String>
+    <sys:String x:Key="Str_HubKpiLowest">Mức pin thấp nhất</sys:String>
+    <sys:String x:Key="Str_HubKpiShortest">Thời lượng ngắn nhất</sys:String>
+    <sys:String x:Key="Str_HubKpiTaskbar">Thanh Taskbar</sys:String>
     <sys:String x:Key="Str_TaskbarBarMaxDevices">Số thiết bị tối đa hiển thị trên Taskbar</sys:String>
     <sys:String x:Key="Str_TaskbarBarOffsetX">Tinh chỉnh vị trí ngang (px)</sys:String>
     <sys:String x:Key="Str_LocateTaskbarBar">Đưa lên trên / Tìm thanh pin</sys:String>
@@ -106,10 +114,15 @@
     <sys:String x:Key="Str_RegisterShortcut">Tạo Shortcut Start Menu để Pin to taskbar</sys:String>
     <sys:String x:Key="Str_SysHeader">Khởi động &amp; Giao thức phần cứng</sys:String>
     <sys:String x:Key="Str_LaunchStartup">Tự động chạy cùng Windows</sys:String>
-    <sys:String x:Key="Str_Enable24GHz">Quét đầu thu USB 2.4GHz (Logitech, Razer, SteelSeries, Corsair, Keychron)</sys:String>
+    <sys:String x:Key="Str_Enable24GHz">Quét đầu thu USB 2.4GHz (Logitech, Razer, SteelSeries, Corsair, Keychron, HyperX, ASUS ROG, AULA/VGN/VXE)</sys:String>
     <sys:String x:Key="Str_EnableBleGatt">Thăm dò trực tiếp BLE GATT Battery Service (0x180F)</sys:String>
     <sys:String x:Key="Str_EnableDemo">Bật Chế độ Demo (xem thử khi chưa gắn thiết bị thật)</sys:String>
     <sys:String x:Key="Str_PollInterval">Chu kỳ quét nền</sys:String>
     <sys:String x:Key="Str_DiagTitle">Nhật ký chẩn đoán phần cứng</sys:String>
     <sys:String x:Key="Str_CopyLog">Sao chép Log</sys:String>
+    <sys:String x:Key="Str_SearchPlaceholder">Tìm thiết bị theo tên, hãng...</sys:String>
+    <sys:String x:Key="Str_MaintenanceHeader">Dữ liệu, Bảo trì &amp; Cập nhật</sys:String>
+    <sys:String x:Key="Str_CheckUpdate">Kiểm tra cập nhật (GitHub)</sys:String>
+    <sys:String x:Key="Str_ClearHistory">Xóa lịch sử pin</sys:String>
+    <sys:String x:Key="Str_ResetDefaults">Khôi phục cài đặt gốc</sys:String>
 </ResourceDictionary>

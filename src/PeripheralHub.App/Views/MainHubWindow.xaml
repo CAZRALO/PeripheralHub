@@ -10,6 +10,9 @@
         MinHeight="560"
         WindowStartupLocation="CenterScreen"
         ShowInTaskbar="True"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
         Background="{DynamicResource AppSolidSurfaceBrush}">
     <Window.TaskbarItemInfo>
         <TaskbarItemInfo x:Name="WinTaskbarInfo" />
@@ -42,7 +45,7 @@
                                FontSize="14.5"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <TextBlock Text="Windows 11 · v1.0"
+                    <TextBlock Text="Windows 11 · v1.0.1"
                                FontSize="11"
                                Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
@@ -98,10 +101,14 @@
                 BorderThickness="1,1,0,0"
                 CornerRadius="10,0,0,0"
                 Padding="24,20,24,18">
-            <Grid>
+            <Grid x:Name="PagesHostGrid">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="PageSlideTransform" Y="0" />
+                </Grid.RenderTransform>
                 <!-- PAGE 1: DEVICES -->
                 <Grid x:Name="PageDevices" Visibility="Visible">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -129,16 +136,69 @@
                         </StackPanel>
                     </Grid>
 
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
-                        <RadioButton x:Name="FilterAll" Style="{StaticResource FluentFilterChipStyle}" Content="{DynamicResource Str_FilterAll}" IsChecked="True" Checked="OnFilterChanged" />
-                        <RadioButton x:Name="FilterBt" Style="{StaticResource FluentFilterChipStyle}" Content="{DynamicResource Str_FilterBluetooth}" Checked="OnFilterChanged" />
-                        <RadioButton x:Name="FilterDongle" Style="{StaticResource FluentFilterChipStyle}" Content="{DynamicResource Str_FilterDongle}" Checked="OnFilterChanged" />
-                        <RadioButton x:Name="FilterGamepad" Style="{StaticResource FluentFilterChipStyle}" Content="{DynamicResource Str_FilterGamepad}" Checked="OnFilterChanged" />
-                        <RadioButton x:Name="FilterOffline" Style="{StaticResource FluentFilterChipStyle}" Content="{DynamicResource Str_FilterOffline}" Checked="OnFilterChanged" />
-                    </StackPanel>
+                    <Grid Grid.Row="1" Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                            <RadioButton x:Name="FilterAll" Style="{StaticResource FluentFilterChipStyle}" Content="{DynamicResource Str_FilterAll}" IsChecked="True" Checked="OnFilterChanged" />
+                            <RadioButton x:Name="FilterBt" Style="{StaticResource FluentFilterChipStyle}" Content="{DynamicResource Str_FilterBluetooth}" Checked="OnFilterChanged" />
+                            <RadioButton x:Name="FilterDongle" Style="{StaticResource FluentFilterChipStyle}" Content="{DynamicResource Str_FilterDongle}" Checked="OnFilterChanged" />
+                            <RadioButton x:Name="FilterGamepad" Style="{StaticResource FluentFilterChipStyle}" Content="{DynamicResource Str_FilterGamepad}" Checked="OnFilterChanged" />
+                            <RadioButton x:Name="FilterOffline" Style="{StaticResource FluentFilterChipStyle}" Content="{DynamicResource Str_FilterOffline}" Checked="OnFilterChanged" />
+                        </WrapPanel>
+                        <Grid Grid.Column="1" Width="210" VerticalAlignment="Center" Margin="10,0,0,0">
+                            <TextBox x:Name="DeviceSearchBox" Padding="26,6,10,6" FontSize="12" TextChanged="OnSearchTextChanged" />
+                            <TextBlock Text="&#xE721;" FontFamily="{StaticResource FluentIconFont}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="9,0,0,0" />
+                            <TextBlock x:Name="SearchPlaceholderText" Text="{DynamicResource Str_SearchPlaceholder}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="27,0,8,0" />
+                        </Grid>
+                    </Grid>
 
-                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                    <UniformGrid Grid.Row="2" Columns="4" Margin="0,0,0,12">
+                        <Border Style="{StaticResource FluentCardStyle}" Padding="12,9" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Str_HubKpiConnected}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="HubKpiConnectedVal" Text="--" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource FluentCardStyle}" Padding="12,9" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Str_HubKpiLowest}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="HubKpiLowestVal" Text="--" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource FluentCardStyle}" Padding="12,9" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Str_HubKpiShortest}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="HubKpiShortestVal" Text="--" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource FluentCardStyle}" Padding="12,9">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Str_HubKpiTaskbar}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="HubKpiTaskbarVal" Text="--" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
+                            <Border x:Name="DevicesActionBanner" Visibility="Collapsed" Style="{StaticResource FluentCardStyle}" Padding="12,8" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="DevicesActionBannerText" Grid.Column="0" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
+                                        <Button x:Name="DevicesActionBtBtn" Visibility="Collapsed" Style="{StaticResource FluentSubtleButtonStyle}" Content="{DynamicResource Str_OpenBtSettings}" Click="OnOpenBtSettingsClick" Margin="0,0,6,0" />
+                                        <Button Style="{StaticResource FluentIconButtonStyle}" Click="OnDismissActionBannerClick">
+                                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource FluentIconFont}" FontSize="11" />
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
                             <Border x:Name="HubEmptyCard" Visibility="Collapsed" Style="{StaticResource FluentCardStyle}" Padding="24">
                                 <StackPanel HorizontalAlignment="Center" MaxWidth="420">
                                     <TextBlock Text="&#xE702;" FontFamily="{StaticResource FluentIconFont}" FontSize="36" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,10" />
@@ -240,9 +300,27 @@
                                 <CheckBox x:Name="TaskbarBarEnableToggle" Style="{StaticResource FluentToggleSwitchStyle}" Margin="0,0,0,10" Checked="OnTaskbarBarToggleChanged" Unchecked="OnTaskbarBarToggleChanged">
                                     <TextBlock Text="{DynamicResource Str_TaskbarBarEnable}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 </CheckBox>
-                                <CheckBox x:Name="TaskbarBarTransparentToggle" Style="{StaticResource FluentToggleSwitchStyle}" Margin="0,0,0,12" Checked="OnTaskbarBarToggleChanged" Unchecked="OnTaskbarBarToggleChanged">
+                                <CheckBox x:Name="TaskbarBarTransparentToggle" Style="{StaticResource FluentToggleSwitchStyle}" Margin="0,0,0,10" Checked="OnTaskbarBarToggleChanged" Unchecked="OnTaskbarBarToggleChanged">
                                     <TextBlock Text="{DynamicResource Str_TaskbarBarTransparent}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 </CheckBox>
+                                <CheckBox x:Name="TaskbarBarShowNameToggle" Style="{StaticResource FluentToggleSwitchStyle}" Margin="0,0,0,10" Checked="OnTaskbarBarToggleChanged" Unchecked="OnTaskbarBarToggleChanged">
+                                    <TextBlock Text="{DynamicResource Str_TaskbarBarShowName}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                </CheckBox>
+                                <CheckBox x:Name="TaskbarBarShowMiniBarToggle" Style="{StaticResource FluentToggleSwitchStyle}" Margin="0,0,0,10" Checked="OnTaskbarBarToggleChanged" Unchecked="OnTaskbarBarToggleChanged">
+                                    <TextBlock Text="{DynamicResource Str_TaskbarBarShowMiniBar}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                </CheckBox>
+                                <CheckBox x:Name="TaskbarBarOnlyBatteryToggle" Style="{StaticResource FluentToggleSwitchStyle}" Margin="0,0,0,12" Checked="OnTaskbarBarToggleChanged" Unchecked="OnTaskbarBarToggleChanged">
+                                    <TextBlock Text="{DynamicResource Str_TaskbarBarOnlyBattery}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                </CheckBox>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource Str_TaskbarBarDisplayMode}" TextWrapping="Wrap" Margin="0,0,18,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <ComboBox Grid.Column="1" x:Name="TaskbarBarDisplayModeCombo" Width="250" SelectionChanged="OnTaskbarBarComboChanged" />
+                                </Grid>
 
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
@@ -541,6 +619,20 @@
                                     <TextBlock Grid.Column="0" Text="{DynamicResource Str_PollInterval}" TextWrapping="Wrap" Margin="0,0,18,0" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
                                     <ComboBox Grid.Column="1" x:Name="PollCombo" Width="230" SelectionChanged="OnSettingsComboChanged" />
                                 </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Data, Maintenance & Updates -->
+                        <Border Style="{StaticResource FluentCardStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Str_MaintenanceHeader}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button x:Name="CheckUpdatesBtn" Style="{StaticResource FluentAccentButtonStyle}" Content="{DynamicResource Str_CheckUpdate}" Click="OnCheckUpdatesClick" Margin="0,0,8,6" />
+                                    <Button x:Name="DownloadUpdateBtn" Visibility="Collapsed" Style="{StaticResource FluentSubtleButtonStyle}" Click="OnOpenUpdateReleaseClick" Margin="0,0,8,6" />
+                                    <Button Style="{StaticResource FluentSubtleButtonStyle}" Content="{DynamicResource Str_ClearHistory}" Click="OnClearHistoryClick" Margin="0,0,8,6" />
+                                    <Button Style="{StaticResource FluentSubtleButtonStyle}" Content="{DynamicResource Str_ResetDefaults}" Click="OnResetDefaultsClick" Margin="0,0,0,6" />
+                                </WrapPanel>
+                                <TextBlock x:Name="UpdateStatusText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
 

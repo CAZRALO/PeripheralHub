@@ -22,6 +22,8 @@ public interface IBatteryHistoryRepository
     Task RecordReadingAsync(PeripheralDevice device, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<BatteryReading>> GetHistoryAsync(string deviceId, TimeSpan window, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ChargeSession>> GetChargeSessionsAsync(string deviceId, int limit = 20, CancellationToken cancellationToken = default);
+    Task<Dictionary<string, BatteryReading>> GetLatestReadingsMapAsync(CancellationToken cancellationToken = default);
+    Task ClearAllHistoryAsync(CancellationToken cancellationToken = default);
     Task<Dictionary<string, DeviceCustomization>> GetAllCustomizationsAsync(CancellationToken cancellationToken = default);
     Task SaveCustomizationAsync(DeviceCustomization customization, CancellationToken cancellationToken = default);
     Task PruneOldLogsAsync(int retainDays = 30, CancellationToken cancellationToken = default);

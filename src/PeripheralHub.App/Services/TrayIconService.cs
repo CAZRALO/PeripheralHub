@@ -59,6 +59,7 @@ internal sealed class TrayIconService : IDisposable
 
     private readonly TrayIconNative _native;
     private IntPtr _currentHIcon;
+    private (int? Pct, bool Charging, TrayIconStyle Style, bool DarkFg, int Low, int Crit, string Tooltip)? _lastRenderedState;
 
     public TrayIconService(TrayIconNative native)
     {
@@ -72,7 +73,8 @@ internal sealed class TrayIconService : IDisposable
         TrayContrastMode contrast,
         bool systemTrayIsLight,
         int lowThreshold,
-        int criticalThreshold)
+        int criticalThreshold,
+        bool isVietnamese = false)
     {
         bool darkForeground = contrast switch
         {
@@ -83,9 +85,14 @@ internal sealed class TrayIconService : IDisposable
 
         int? percent = targetDevice?.BatteryPercent;
         bool isCharging = targetDevice?.ChargingState is ChargingState.Charging or ChargingState.Full;
+        string tooltip = BuildTooltip(targetDevice, allConnected, isVietnamese);
 
+        var nextState = (percent, isCharging, style, darkForeground, lowThreshold, criticalThreshold, tooltip);
+        if (_currentHIcon != IntPtr.Zero && _lastRenderedState == nextState)
+            return;
+
+        _lastRenderedState = nextState;
         IntPtr newIcon = RenderIconHandle(percent, isCharging, style, darkForeground, lowThreshold, criticalThreshold);
-        string tooltip = BuildTooltip(targetDevice, allConnected);
 
         IntPtr oldIcon = _currentHIcon;
         _currentHIcon = newIcon;
@@ -95,27 +102,31 @@ internal sealed class TrayIconService : IDisposable
             DestroyIcon(oldIcon);
     }
 
-    private static string BuildTooltip(PeripheralDevice? target, IReadOnlyList<PeripheralDevice> connected)
+    private static string BuildTooltip(PeripheralDevice? target, IReadOnlyList<PeripheralDevice> connected, bool vi)
     {
         if (connected.Count == 0)
-            return "Peripheral Hub — No active battery devices";
+            return vi ? "Peripheral Hub — Chưa có thiết bị đang kết nối" : "Peripheral Hub — No active battery devices";
 
         if (connected.Count == 1 && target is not null)
         {
-            string pctStr = target.BatteryPercent.HasValue ? $"{target.BatteryPercent}%" : "Online";
+            string pctStr = target.BatteryPercent.HasValue
+                ? $"{target.BatteryPercent}%"
+                : (vi ? "Đang kết nối" : "Online");
             string chg = target.ChargingState == ChargingState.Charging ? " ⚡" : "";
-            return $"{target.DisplayName}: {pctStr}{chg}";
+            string tipSingle = $"{target.DisplayName}: {pctStr}{chg}";
+            return tipSingle.Length <= 125 ? tipSingle : tipSingle[..125];
         }
 
         var parts = connected
             .Where(d => d.BatteryPercent.HasValue)
-            .Take(3)
+            .Take(4)
             .Select(d => $"{ShortName(d.DisplayName)} {d.BatteryPercent}%{(d.ChargingState == ChargingState.Charging ? "⚡" : "")}");
 
         string joined = string.Join(" · ", parts);
-        return string.IsNullOrWhiteSpace(joined)
-            ? $"Peripheral Hub ({connected.Count} connected)"
-            : joined;
+        if (string.IsNullOrWhiteSpace(joined))
+            joined = vi ? $"Peripheral Hub ({connected.Count} đang kết nối)" : $"Peripheral Hub ({connected.Count} connected)";
+
+        return joined.Length <= 125 ? joined : joined[..125];
     }
 
     private static string ShortName(string name)
@@ -211,6 +222,11 @@ internal sealed class TrayIconService : IDisposable
                     new SolidColorBrush(fgColor),
                     1.0);
                 dc.DrawText(ft, new Point((size - ft.Width) * 0.5, (size - ft.Height) * 0.5));
+            }
+
+            if (isCharging && style != TrayIconStyle.BatteryGauge)
+            {
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(40, 175, 255)), new Pen(new SolidColorBrush(fgColor), 1.0), new Point(26.5, 5.5), 3.5, 3.5);
             }
         }
 

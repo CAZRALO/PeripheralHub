@@ -55,8 +55,9 @@ public partial class App : Application
             () => Dispatcher.BeginInvoke(ToggleWidget));
         _taskbarBar = new TaskbarBatteryBarWindow(
             _coordinator,
-            () => Dispatcher.BeginInvoke(() => _flyout.ToggleNearTrayOrTaskbar(fromTaskbarPin: true)),
-            () => Dispatcher.BeginInvoke(() => OpenHub(null)));
+            anchor => Dispatcher.BeginInvoke(() => _flyout.ToggleNearTrayOrTaskbar(fromTaskbarPin: true, anchorRectDips: anchor)),
+            () => Dispatcher.BeginInvoke(() => OpenHub(null)),
+            () => _flyout.IsVisible);
         _hub = new MainHubWindow(
             _coordinator,
             () => Dispatcher.BeginInvoke(() => _overlay?.ShowOverlay()),
@@ -160,7 +161,7 @@ public partial class App : Application
         using var flyoutScope = new DisposableWindowHolder<FlyoutWindow>(new FlyoutWindow(coordinator, _ => { }, () => { }));
         using var hubScope = new DisposableWindowHolder<MainHubWindow>(new MainHubWindow(coordinator, () => { }));
         using var widgetScope = new DisposableWindowHolder<DesktopWidgetWindow>(new DesktopWidgetWindow(coordinator, () => { }));
-        using var taskbarBarScope = new DisposableWindowHolder<TaskbarBatteryBarWindow>(new TaskbarBatteryBarWindow(coordinator, () => { }, () => { }));
+        using var taskbarBarScope = new DisposableWindowHolder<TaskbarBatteryBarWindow>(new TaskbarBatteryBarWindow(coordinator, _ => { }, () => { }));
         using var overlayScope = new DisposableWindowHolder<GamingOverlayWindow>(new GamingOverlayWindow(coordinator));
 
         taskbarBarScope.Window.SyncVisibility();

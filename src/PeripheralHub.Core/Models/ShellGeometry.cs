@@ -198,7 +198,8 @@ public static class TaskbarBarPlacementCalculator
         TaskbarBarPlacementMode placementMode,
         int offsetX,
         double? customLeft,
-        double? customTop)
+        double? customTop,
+        IReadOnlyList<ScreenRect>? occupiedRects = null)
     {
         ScreenRect safeWork = workArea.IsEmpty ? monitorBounds : workArea;
 
@@ -252,6 +253,7 @@ public static class TaskbarBarPlacementCalculator
                     x = validTray is { } vtTop
                         ? vtTop.Left - barWidth - 8.0 + offsetX
                         : safeWork.Right - barWidth - 140.0 + offsetX;
+                    x = AvoidHorizontalCollisions(x, barWidth, safeWork.Left + 6.0, safeWork.Right - barWidth - 6.0, occupiedRects);
                     break;
                 case TaskbarEdge.Left:
                     x = safeWork.Left + 4.0;
@@ -271,6 +273,7 @@ public static class TaskbarBarPlacementCalculator
                     x = validTray is { } vtBot
                         ? vtBot.Left - barWidth - 8.0 + offsetX
                         : safeWork.Right - barWidth - 140.0 + offsetX;
+                    x = AvoidHorizontalCollisions(x, barWidth, safeWork.Left + 6.0, safeWork.Right - barWidth - 6.0, occupiedRects);
                     break;
             }
 
@@ -285,12 +288,14 @@ public static class TaskbarBarPlacementCalculator
         if (!isVertical)
         {
             y = barBounds.Top + (barBounds.Height - barHeight) * 0.5;
+            double trayGap = occupiedRects is { Count: > 0 } ? 10.0 : 8.0;
             x = validTray is { } vt
-                ? vt.Left - barWidth - 8.0 + offsetX
+                ? vt.Left - barWidth - trayGap + offsetX
                 : barBounds.Right - barWidth - 180.0 + offsetX;
 
             double minX = barBounds.Left + 8.0;
             double maxX = Math.Max(minX, barBounds.Right - barWidth - 8.0);
+            x = AvoidHorizontalCollisions(x, barWidth, minX, maxX, occupiedRects);
             x = Math.Clamp(x, minX, maxX);
         }
         else
@@ -313,5 +318,36 @@ public static class TaskbarBarPlacementCalculator
         return new ScreenPoint(
             Math.Round(Math.Clamp(x, clampMinX, clampMaxX)),
             Math.Round(Math.Clamp(y, clampMinY, clampMaxY)));
+    }
+
+    private static double AvoidHorizontalCollisions(
+        double x,
+        double barWidth,
+        double minX,
+        double maxX,
+        IReadOnlyList<ScreenRect>? occupiedRects)
+    {
+        if (occupiedRects is null || occupiedRects.Count == 0)
+            return x;
+
+        x = Math.Clamp(x, minX, maxX);
+        for (int pass = 0; pass < 6; pass++)
+        {
+            bool moved = false;
+            foreach (var occ in occupiedRects)
+            {
+                if (occ.Right > x - 6.0 && occ.Left < x + barWidth + 6.0)
+                {
+                    double shifted = occ.Left - barWidth - 10.0;
+                    if (shifted < x && shifted >= minX)
+                    {
+                        x = shifted;
+                        moved = true;
+                    }
+                }
+            }
+            if (!moved) break;
+        }
+        return x;
     }
 }

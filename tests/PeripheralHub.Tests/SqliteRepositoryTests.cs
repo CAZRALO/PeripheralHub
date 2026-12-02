@@ -108,6 +108,16 @@ public class SqliteRepositoryTests : IDisposable
         string csv = await File.ReadAllTextAsync(csvPath);
         Assert.Contains("BatteryPercent", csv);
         Assert.Contains("95", csv);
+
+        var latestMap = await _repo.GetLatestReadingsMapAsync();
+        Assert.True(latestMap.TryGetValue(d1.Id, out var latest));
+        Assert.Equal(95, latest.BatteryPercent);
+
+        await _repo.ClearAllHistoryAsync();
+        Assert.Empty(await _repo.GetHistoryAsync(d1.Id, TimeSpan.FromDays(1)));
+        Assert.Empty(await _repo.GetChargeSessionsAsync(d1.Id));
+        var custAfterClear = await _repo.GetAllCustomizationsAsync();
+        Assert.Equal("My Superlight", custAfterClear[d1.Id].CustomName);
     }
 
     public void Dispose()

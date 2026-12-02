@@ -62,13 +62,13 @@ public static class DeviceClassifier
         if (!string.IsNullOrWhiteSpace(name))
         {
             string n = name.ToLowerInvariant();
-            if (ContainsAny(n, "earbud", "buds", "airpod", "liberty", "wf-", "freebuds", "soundcore", "ear ", "open ear", "tws"))
+            if (ContainsAny(n, "earbud", "buds", "airpod", "liberty", "hitune", "wf-", "freebuds", "soundcore", "open ear", "tws", "anker", "moondrop", "edifier", "galaxy buds", "pixel buds", "jabra"))
                 return DeviceKind.Earbuds;
-            if (ContainsAny(n, "headset", "headphone", "arctis", "cloud", "blackshark", "barracuda", "virtuoso", "hs80", "wh-", "qc", "momentum"))
+            if (ContainsAny(n, "headset", "headphone", "arctis", "cloud", "blackshark", "barracuda", "virtuoso", "hs80", "wh-", "qc", "momentum", "hyperx", "sennheiser", "rog delta", "rog cetra", "kraken", "nova"))
                 return DeviceKind.Headset;
-            if (ContainsAny(n, "mouse", "superlight", "viper", "deathadder", "basilisk", "orochi", "cobra", "naga", "mx master", "mx anywhere", "g305", "g502", "g703", "g903", "aerox", "harpoon", "katar", "lamzu", "pulsar"))
+            if (ContainsAny(n, "mouse", "superlight", "viper", "deathadder", "basilisk", "orochi", "cobra", "naga", "mx master", "mx anywhere", "g305", "g502", "g703", "g903", "aerox", "harpoon", "katar", "lamzu", "pulsar", "aula sc", "sc650", "vgn", "vxe", "atk", "zaopin", "darmoshark", "attack shark", "ajazz", "gladius", "harpe", "keris", "rog chakram", "model o", "model d", "endgame", "ninjutso", "sora", "maya"))
                 return DeviceKind.Mouse;
-            if (ContainsAny(n, "keyboard", "keychron", "blackwidow", "huntsman", "deathstalker", "g915", "g715", "mx keys", "mx mechanical", "apex", "k65", "k70", "k100", "nuPhy", "wooting", "qmk", "via"))
+            if (ContainsAny(n, "keyboard", "keychron", "blackwidow", "huntsman", "deathstalker", "g915", "g715", "mx keys", "mx mechanical", "apex", "k65", "k70", "k100", "nuPhy", "wooting", "qmk", "via", "epomaker", "monsgeek", "akko", "rainy75", "azoth", "falchion", "aula f", "aula s", "rk61", "rk84", "royal kludge", "drunkdeer"))
                 return DeviceKind.Keyboard;
             if (ContainsAny(n, "xbox", "dualsense", "dualshock", "controller", "gamepad", "joy-con", "pro controller", "8bitdo", "stadia"))
                 return DeviceKind.Gamepad;
@@ -82,6 +82,8 @@ public static class DeviceClassifier
 
         // Vendor hints if still generic
         if (vendorId == 0x054C || vendorId == 0x057E) return DeviceKind.Gamepad;
+        if (vendorId == 0x0951) return DeviceKind.Headset;
+        if (vendorId == 0x3554) return DeviceKind.Mouse;
         if (vendorId == 0x3434) return DeviceKind.Keyboard;
         if (vendorId == 0x1532 && productId is not null) return DeviceKind.Mouse;
 

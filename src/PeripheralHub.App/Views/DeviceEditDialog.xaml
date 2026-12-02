@@ -29,6 +29,38 @@
                 <TextBlock x:Name="NotifLabel" Text="Enable low battery alerts" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" />
             </CheckBox>
 
+            <CheckBox x:Name="UseCustomThresholdsCheck" Style="{StaticResource FluentToggleSwitchStyle}" Margin="0,0,0,10" Checked="OnCustomThresholdToggle" Unchecked="OnCustomThresholdToggle">
+                <TextBlock x:Name="UseCustomThresholdsLabel" Text="Use custom battery alert thresholds" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" />
+            </CheckBox>
+
+            <Border x:Name="CustomThresholdsPanel"
+                    Visibility="Collapsed"
+                    Background="{DynamicResource CardSubtleSurfaceBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12,10"
+                    Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CustomLowLabel" Grid.Column="0" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <Slider x:Name="CustomLowSlider" Grid.Column="1" Width="150" Minimum="10" Maximum="40" IsSnapToTickEnabled="True" TickFrequency="5" ValueChanged="OnCustomSliderChanged" />
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CustomCritLabel" Grid.Column="0" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <Slider x:Name="CustomCritSlider" Grid.Column="1" Width="150" Minimum="5" Maximum="20" IsSnapToTickEnabled="True" TickFrequency="5" ValueChanged="OnCustomSliderChanged" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <CheckBox x:Name="HiddenCheck" Style="{StaticResource FluentToggleSwitchStyle}" Margin="0,0,0,18">
                 <TextBlock x:Name="HiddenLabel" Text="Hide from Quick Flyout &amp; Tray" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" />
             </CheckBox>

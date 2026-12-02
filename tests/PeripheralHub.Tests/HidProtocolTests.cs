@@ -92,6 +92,57 @@ public class HidProtocolTests
         Assert.Equal(92, parsedQmk.Value.Percent);
         Assert.Equal(4120, parsedQmk.Value.VoltageMillivolts);
         Assert.Equal(ChargingState.Charging, parsedQmk.Value.ChargingState);
+
+        // Zeroed echo from non-QMK OEM dongles must be rejected instead of reporting 0%
+        Assert.Null(VendorDongleProtocols.ParseQmkBatteryResponse([0x00, 0xA4, 0, 0, 0, 0, 0]));
+    }
+
+    [Fact]
+    public void XentaBeken_Passive24GHz_Parser_Works()
+    {
+        var disch = VendorDongleProtocols.ParseXentaBekenPassiveReport([0x03, 0x8E, 0x40, 0x01, 0x52]);
+        Assert.NotNull(disch);
+        Assert.Equal(82, disch.Value.Percent);
+        Assert.Equal(ChargingState.Discharging, disch.Value.ChargingState);
+
+        var chg = VendorDongleProtocols.ParseXentaBekenPassiveReport([0x03, 0x8E, 0x40, 0x02, 0x64]);
+        Assert.NotNull(chg);
+        Assert.Equal(100, chg.Value.Percent);
+        Assert.Equal(ChargingState.Charging, chg.Value.ChargingState);
+
+        Assert.Null(VendorDongleProtocols.ParseXentaBekenPassiveReport([0x03, 0x8E, 0x40, 0x01, 0x00]));
+    }
+
+    [Fact]
+    public void HyperX_AsusRog_CompxNordic_Parsers_Work()
+    {
+        byte[] hxCloudQ = VendorDongleProtocols.BuildHyperXCloudQuery();
+        Assert.Equal(20, hxCloudQ.Length);
+        var hxCloudRes = VendorDongleProtocols.ParseHyperXResponse([0x06, 0xFF, 0xBB, 0x02, 0x00, 0x00, 0x01, 88]);
+        Assert.NotNull(hxCloudRes);
+        Assert.Equal(88, hxCloudRes.Value.Percent);
+        Assert.Equal(ChargingState.Charging, hxCloudRes.Value.ChargingState);
+
+        var hxFlightRes = VendorDongleProtocols.ParseHyperXResponse([0x21, 0xFF, 0x05, 0x00, 67]);
+        Assert.NotNull(hxFlightRes);
+        Assert.Equal(67, hxFlightRes.Value.Percent);
+        Assert.Equal(ChargingState.Discharging, hxFlightRes.Value.ChargingState);
+
+        byte[] asusQ = VendorDongleProtocols.BuildAsusRogBatteryQuery();
+        Assert.Equal(65, asusQ.Length);
+        var asusRes = VendorDongleProtocols.ParseAsusRogResponse([0x00, 0x12, 0x07, 0x00, 0x01, 74]);
+        Assert.NotNull(asusRes);
+        Assert.Equal(74, asusRes.Value.Percent);
+        Assert.Equal(ChargingState.Charging, asusRes.Value.ChargingState);
+        Assert.Null(VendorDongleProtocols.ParseAsusRogResponse([0x00, 0x12, 0x07, 0x00, 0x00, 0x00]));
+
+        byte[] compxQ = VendorDongleProtocols.BuildCompxNordicQuery();
+        Assert.Equal(0x51, compxQ[16]);
+        var compxRes = VendorDongleProtocols.ParseCompxNordicResponse([0x08, 0x04, 0, 0, 0, 0, 91, 0x00]);
+        Assert.NotNull(compxRes);
+        Assert.Equal(91, compxRes.Value.Percent);
+        Assert.Equal(ChargingState.Discharging, compxRes.Value.ChargingState);
+        Assert.Null(VendorDongleProtocols.ParseCompxNordicResponse([0x08, 0x04, 0, 0, 0, 0, 0x00, 0x00]));
     }
 
     [Fact]
@@ -126,5 +177,8 @@ public class HidProtocolTests
         Assert.Equal(DeviceKind.Mouse, DeviceClassifier.ClassifyFromMetadata("G PRO X SUPERLIGHT 2"));
         Assert.Equal(DeviceKind.Keyboard, DeviceClassifier.ClassifyFromMetadata("Keychron Q1 Pro"));
         Assert.Equal(DeviceKind.Gamepad, DeviceClassifier.ClassifyFromMetadata("DualSense Wireless Controller"));
+        Assert.Equal(DeviceKind.Headset, DeviceClassifier.ClassifyFromMetadata("HyperX Cloud III Wireless"));
+        Assert.Equal(DeviceKind.Mouse, DeviceClassifier.ClassifyFromMetadata("VXE R1 Pro Max"));
+        Assert.Equal(DeviceKind.Keyboard, DeviceClassifier.ClassifyFromMetadata("AULA F75"));
     }
 }

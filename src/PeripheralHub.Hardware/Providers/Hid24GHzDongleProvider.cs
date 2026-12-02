@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Win32.SafeHandles;
 using PeripheralHub.Core.Interfaces;
 using PeripheralHub.Core.Models;
@@ -13,14 +14,25 @@ namespace PeripheralHub.Hardware.Providers;
 /// - Razer Wireless Mice &amp; Keyboards (90-byte Feature Report, VID 0x1532)
 /// - SteelSeries Wireless Arctis / Aerox / Prime (VID 0x1038)
 /// - Corsair Slipstream Wireless (VID 0x1B1C)
+/// - HyperX Wireless Headsets (VID 0x0951 / 0x03F0)
+/// - ASUS ROG Wireless (VID 0x0B05)
+/// - CompX / Nordic / Telink 2.4GHz Mice (VID 0x3554 / 0x248A)
+/// - Beken / Compx / Xenta / LXDDZ 2.4GHz Passive HID (VID 0x1D57)
 /// - Keychron / QMK Raw HID (VID 0x3434 / UsagePage 0xFF60 Usage 0x61)
 /// - Generic HID Battery Usage Page (0x0006/0x0020 or 0x0085/0x0066)
 /// </summary>
-public sealed class Hid24GHzDongleProvider : IDeviceProvider
+public sealed class Hid24GHzDongleProvider : IDeviceProvider, IDisposable
 {
     private readonly HidTransport _hid;
     private readonly HardwareDiagnosticsService _diag;
     private readonly Func<bool> _isEnabled;
+    private readonly CancellationTokenSource _disposeCts = new();
+    private readonly object _listenerLock = new();
+    private CancellationTokenSource _listenerCts = new();
+    private readonly ConcurrentDictionary<string, (VendorBatteryResult Battery, DateTimeOffset LastSeenUtc)> _passiveBatteryCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Task> _passiveListeners = new(StringComparer.OrdinalIgnoreCase);
+
+    public event Action? TelemetryUpdated;
 
     public Hid24GHzDongleProvider(HidTransport hid, HardwareDiagnosticsService diag, Func<bool> isEnabled)
     {
@@ -51,10 +63,27 @@ public sealed class Hid24GHzDongleProvider : IDeviceProvider
         ProbeRazer(endpoints, results, ct);
         ProbeSteelSeries(endpoints, results, ct);
         ProbeCorsair(endpoints, results, ct);
+        ProbeHyperX(endpoints, results, ct);
+        ProbeAsusRog(endpoints, results, ct);
+        ProbeCompxNordic(endpoints, results, ct);
+        ProbeXentaBeken24GHz(endpoints, results, ct);
         ProbeKeychronQmk(endpoints, results, ct);
         ProbeGenericHidBattery(endpoints, results, ct);
 
         return results;
+    }
+
+    public void ResetPassiveListeners()
+    {
+        lock (_listenerLock)
+        {
+            if (_disposeCts.IsCancellationRequested) return;
+            try { _listenerCts.Cancel(); } catch { }
+            try { _listenerCts.Dispose(); } catch { }
+            _listenerCts = new CancellationTokenSource();
+            _passiveListeners.Clear();
+        }
+        _diag.Log(Name, "Reset passive HID listeners after system power resume");
     }
 
     private void ProbeLogitechHidpp(IReadOnlyList<HidEndpointInfo> endpoints, List<PeripheralDevice> results, CancellationToken ct)
@@ -348,6 +377,257 @@ public sealed class Hid24GHzDongleProvider : IDeviceProvider
         }
     }
 
+    private void ProbeXentaBeken24GHz(IReadOnlyList<HidEndpointInfo> endpoints, List<PeripheralDevice> results, CancellationToken ct)
+    {
+        var passiveEndpoints = endpoints
+            .Where(e => e.VendorId == VendorDongleProtocols.XentaBekenVendorId &&
+                        e.UsagePage == VendorDongleProtocols.XentaBekenPassiveUsagePage &&
+                        e.InputReportLength == 5)
+            .GroupBy(e => (e.VendorId, e.ProductId, e.ContainerId))
+            .Select(g => g.First());
+
+        foreach (var ep in passiveEndpoints)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            string key = $"hid:{ep.VendorId:X4}:{ep.ProductId:X4}:{ep.SerialNumber ?? ep.ContainerId?.ToString() ?? "0"}";
+            EnsureXentaBekenListener(key, ep.DevicePath);
+
+            if (!_passiveBatteryCache.ContainsKey(key))
+            {
+                // Read-only status query on sibling 0x000B feature collection can prompt the dongle to flush an input report
+                var featureSibling = endpoints.FirstOrDefault(s =>
+                    s.VendorId == ep.VendorId &&
+                    s.ProductId == ep.ProductId &&
+                    s.ContainerId == ep.ContainerId &&
+                    s.UsagePage == 0x000B &&
+                    s.FeatureReportLength >= 16);
+
+                if (featureSibling is not null)
+                {
+                    using SafeFileHandle featHandle = HidTransport.OpenReadWriteOverlapped(featureSibling.DevicePath);
+                    if (!featHandle.IsInvalid)
+                    {
+                        byte[] buf = new byte[featureSibling.FeatureReportLength];
+                        buf[0] = 0x04;
+                        Win32HidInterop.HidD_GetFeature(featHandle, buf, (uint)buf.Length);
+                    }
+                }
+
+                for (int wait = 0; wait < 5 && !_passiveBatteryCache.ContainsKey(key) && !ct.IsCancellationRequested; wait++)
+                    Thread.Sleep(50);
+            }
+
+            (VendorBatteryResult Battery, DateTimeOffset LastSeenUtc)? cached = null;
+            if (_passiveBatteryCache.TryGetValue(key, out var entry) &&
+                (DateTimeOffset.UtcNow - entry.LastSeenUtc) <= TimeSpan.FromHours(2))
+            {
+                cached = entry;
+            }
+
+            var siblings = endpoints.Where(s =>
+                s.VendorId == ep.VendorId &&
+                s.ProductId == ep.ProductId &&
+                s.ContainerId == ep.ContainerId).ToList();
+
+            DeviceKind kind;
+            if (siblings.Any(s => s.UsagePage == 0x0001 && s.Usage == 0x0002))
+                kind = DeviceKind.Mouse;
+            else if (siblings.Any(s => s.UsagePage == 0x0001 && s.Usage == 0x0006))
+                kind = DeviceKind.Keyboard;
+            else
+                kind = DeviceClassifier.ClassifyFromMetadata(ep.ProductName, ep.VendorId, ep.ProductId, ep.UsagePage, ep.Usage);
+
+            string rawName = ep.ProductName?.Trim() ?? string.Empty;
+            string rawMfr = ep.ManufacturerName?.Trim() ?? string.Empty;
+            string? mfrBrand = !DeviceNameFormatter.IsGenericChipManufacturer(rawMfr) ? rawMfr : null;
+            string name = DeviceNameFormatter.IsGenericUsbName(rawName)
+                ? (mfrBrand is not null ? $"{mfrBrand} {DeviceNameFormatter.FormatGenericFallback(kind)}" : DeviceNameFormatter.FormatGenericFallback(kind))
+                : (mfrBrand is not null && !rawName.Contains(mfrBrand, StringComparison.OrdinalIgnoreCase) ? $"{mfrBrand} {rawName}" : rawName);
+
+            results.Add(new PeripheralDevice
+            {
+                Id = key,
+                HardwareId = ep.DevicePath,
+                ContainerId = ep.ContainerId,
+                VendorId = ep.VendorId,
+                ProductId = ep.ProductId,
+                SerialNumber = ep.SerialNumber,
+                NativeName = name,
+                Kind = kind,
+                Transport = ConnectionTransport.Dongle24GHz,
+                BatteryPercent = cached?.Battery.Percent,
+                ChargingState = cached?.Battery.ChargingState ?? ChargingState.Unknown,
+                IsConnected = true,
+                IsPaired = true,
+                ProviderName = "2.4GHz Passive HID"
+            });
+
+            _diag.Log("2.4GHz Passive HID", cached is { } c
+                ? $"{name} = {c.Battery.Percent}% ({c.Battery.ChargingState})"
+                : $"{name} = Online (awaiting passive packet)");
+        }
+    }
+
+    private void EnsureXentaBekenListener(string key, string devicePath)
+    {
+        CancellationToken listenerToken;
+        lock (_listenerLock)
+        {
+            if (_disposeCts.IsCancellationRequested) return;
+            if (_passiveListeners.TryGetValue(key, out var existing) && !existing.IsCompleted)
+                return;
+
+            listenerToken = _listenerCts.Token;
+            var task = Task.Run(() => RunXentaBekenListener(key, devicePath, listenerToken), listenerToken);
+            _passiveListeners[key] = task;
+        }
+    }
+
+    private void RunXentaBekenListener(string key, string devicePath, CancellationToken listenerToken)
+    {
+        try
+        {
+            using SafeFileHandle handle = HidTransport.OpenReadOverlapped(devicePath);
+            if (handle.IsInvalid) return;
+
+            while (!_disposeCts.IsCancellationRequested && !listenerToken.IsCancellationRequested)
+            {
+                byte[]? report = HidTransport.ReadInputReportOverlapped(handle, 5, 1500);
+                if (report is null) continue;
+
+                if (VendorDongleProtocols.ParseXentaBekenPassiveReport(report) is { } parsed)
+                {
+                    bool changed = !_passiveBatteryCache.TryGetValue(key, out var prev) ||
+                                   prev.Battery.Percent != parsed.Percent ||
+                                   prev.Battery.ChargingState != parsed.ChargingState;
+
+                    _passiveBatteryCache[key] = (parsed, DateTimeOffset.UtcNow);
+                    if (changed)
+                    {
+                        _diag.Log("2.4GHz Passive HID", $"Captured passive battery packet for {key}: {parsed.Percent}% ({parsed.ChargingState})");
+                        TelemetryUpdated?.Invoke();
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Exit cleanly on device removal or shutdown; next scan restarts if still attached
+        }
+    }
+
+    private void ProbeHyperX(IReadOnlyList<HidEndpointInfo> endpoints, List<PeripheralDevice> results, CancellationToken ct)
+    {
+        var hxEndpoints = endpoints
+            .Where(e => e.VendorId is VendorDongleProtocols.HyperXVendorId or VendorDongleProtocols.HpHyperXVendorId &&
+                        e.UsagePage >= 0xFF00 && e.OutputReportLength >= 20 && e.InputReportLength >= 8)
+            .GroupBy(e => (e.VendorId, e.ProductId, e.ContainerId))
+            .Select(g => g.First());
+
+        foreach (var ep in hxEndpoints)
+        {
+            if (ct.IsCancellationRequested) break;
+            using SafeFileHandle handle = HidTransport.OpenReadWriteOverlapped(ep.DevicePath);
+            if (handle.IsInvalid) continue;
+
+            byte[][] probes =
+            [
+                PadToLength(VendorDongleProtocols.BuildHyperXCloudQuery(), ep.OutputReportLength),
+                PadToLength(VendorDongleProtocols.BuildHyperXFlightQuery(), ep.OutputReportLength)
+            ];
+
+            foreach (byte[] probe in probes)
+            {
+                byte[]? resp = HidTransport.WriteAndRead(handle, probe, ep.InputReportLength, 200);
+                if (resp is null) continue;
+                var parsed = VendorDongleProtocols.ParseHyperXResponse(resp);
+                if (parsed is null) continue;
+
+                AddVendorDevice(ep, results, parsed.Value, ep.ProductName ?? $"HyperX Wireless ({ep.ProductId:X4})", "HyperX HID");
+                break;
+            }
+        }
+    }
+
+    private void ProbeAsusRog(IReadOnlyList<HidEndpointInfo> endpoints, List<PeripheralDevice> results, CancellationToken ct)
+    {
+        var asusEndpoints = endpoints
+            .Where(e => e.VendorId == VendorDongleProtocols.AsusVendorId &&
+                        e.UsagePage >= 0xFF00 && e.OutputReportLength >= 64 && e.InputReportLength >= 64)
+            .GroupBy(e => (e.ProductId, e.ContainerId))
+            .Select(g => g.First());
+
+        foreach (var ep in asusEndpoints)
+        {
+            if (ct.IsCancellationRequested) break;
+            using SafeFileHandle handle = HidTransport.OpenReadWriteOverlapped(ep.DevicePath);
+            if (handle.IsInvalid) continue;
+
+            byte[] req = PadToLength(VendorDongleProtocols.BuildAsusRogBatteryQuery(), ep.OutputReportLength);
+            byte[]? resp = HidTransport.WriteAndRead(handle, req, ep.InputReportLength, 200);
+            if (resp is null) continue;
+
+            var parsed = VendorDongleProtocols.ParseAsusRogResponse(resp);
+            if (parsed is null) continue;
+
+            AddVendorDevice(ep, results, parsed.Value, ep.ProductName ?? $"ASUS ROG Wireless ({ep.ProductId:X4})", "ASUS ROG HID");
+        }
+    }
+
+    private void ProbeCompxNordic(IReadOnlyList<HidEndpointInfo> endpoints, List<PeripheralDevice> results, CancellationToken ct)
+    {
+        var compxEndpoints = endpoints
+            .Where(e => e.VendorId is VendorDongleProtocols.CompxVendorId or VendorDongleProtocols.TelinkVendorId &&
+                        e.UsagePage >= 0xFF00 && e.OutputReportLength >= 17 && e.InputReportLength >= 17)
+            .GroupBy(e => (e.VendorId, e.ProductId, e.ContainerId))
+            .Select(g => g.First());
+
+        foreach (var ep in compxEndpoints)
+        {
+            if (ct.IsCancellationRequested) break;
+            using SafeFileHandle handle = HidTransport.OpenReadWriteOverlapped(ep.DevicePath);
+            if (handle.IsInvalid) continue;
+
+            byte[] req = PadToLength(VendorDongleProtocols.BuildCompxNordicQuery(), ep.OutputReportLength);
+            byte[]? resp = HidTransport.WriteAndRead(handle, req, ep.InputReportLength, 200);
+            if (resp is null) continue;
+
+            var parsed = VendorDongleProtocols.ParseCompxNordicResponse(resp);
+            if (parsed is null) continue;
+
+            AddVendorDevice(ep, results, parsed.Value, ep.ProductName ?? $"2.4G Wireless Mouse ({ep.VendorId:X4}:{ep.ProductId:X4})", "CompX / Nordic HID");
+        }
+    }
+
+    private void AddVendorDevice(
+        HidEndpointInfo ep,
+        List<PeripheralDevice> results,
+        VendorBatteryResult battery,
+        string name,
+        string providerName)
+    {
+        results.Add(new PeripheralDevice
+        {
+            Id = $"hid:{ep.VendorId:X4}:{ep.ProductId:X4}:{ep.SerialNumber ?? ep.ContainerId?.ToString() ?? "0"}",
+            HardwareId = ep.DevicePath,
+            ContainerId = ep.ContainerId,
+            VendorId = ep.VendorId,
+            ProductId = ep.ProductId,
+            SerialNumber = ep.SerialNumber,
+            NativeName = name,
+            Kind = DeviceClassifier.ClassifyFromMetadata(name, ep.VendorId, ep.ProductId, ep.UsagePage, ep.Usage),
+            Transport = ConnectionTransport.Dongle24GHz,
+            BatteryPercent = battery.Percent,
+            ChargingState = battery.ChargingState,
+            VoltageMillivolts = battery.VoltageMillivolts,
+            IsConnected = true,
+            IsPaired = true,
+            ProviderName = providerName
+        });
+        _diag.Log(providerName, $"{name} = {battery.Percent}% ({battery.ChargingState})");
+    }
+
     private void ProbeKeychronQmk(IReadOnlyList<HidEndpointInfo> endpoints, List<PeripheralDevice> results, CancellationToken ct)
     {
         var qmkEndpoints = endpoints
@@ -368,9 +648,8 @@ public sealed class Hid24GHzDongleProvider : IDeviceProvider
             if (resp is null) continue;
 
             var parsed = VendorDongleProtocols.ParseQmkBatteryResponse(resp);
-            if (parsed is null) continue;
-
             string name = ep.ProductName ?? $"Keychron / QMK ({ep.VendorId:X4}:{ep.ProductId:X4})";
+
             results.Add(new PeripheralDevice
             {
                 Id = $"hid:{ep.VendorId:X4}:{ep.ProductId:X4}:{ep.SerialNumber ?? ep.ContainerId?.ToString() ?? "0"}",
@@ -382,14 +661,17 @@ public sealed class Hid24GHzDongleProvider : IDeviceProvider
                 NativeName = name,
                 Kind = DeviceKind.Keyboard,
                 Transport = ConnectionTransport.Dongle24GHz,
-                BatteryPercent = parsed.Value.Percent,
-                ChargingState = parsed.Value.ChargingState,
-                VoltageMillivolts = parsed.Value.VoltageMillivolts,
+                BatteryPercent = parsed?.Percent,
+                ChargingState = parsed?.ChargingState ?? ChargingState.Unknown,
+                VoltageMillivolts = parsed?.VoltageMillivolts,
                 IsConnected = true,
                 IsPaired = true,
-                ProviderName = "Keychron / QMK HID"
+                ProviderName = parsed.HasValue ? "Keychron / QMK HID" : "2.4GHz USB HID"
             });
-            _diag.Log("Keychron/QMK", $"{name} = {parsed.Value.Percent}%");
+
+            _diag.Log("Keychron/QMK", parsed is { } p
+                ? $"{name} = {p.Percent}%"
+                : $"{name} = Online (no 0xA4 telemetry)");
         }
     }
 
@@ -431,5 +713,20 @@ public sealed class Hid24GHzDongleProvider : IDeviceProvider
         byte[] dst = new byte[targetLen];
         Array.Copy(src, dst, Math.Min(src.Length, targetLen));
         return dst;
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            _listenerCts.Cancel();
+            _listenerCts.Dispose();
+            _disposeCts.Cancel();
+            _disposeCts.Dispose();
+        }
+        catch
+        {
+            // Ignore disposal races
+        }
     }
 }

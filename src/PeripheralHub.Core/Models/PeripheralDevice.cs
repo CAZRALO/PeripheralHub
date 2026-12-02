@@ -31,6 +31,7 @@ public sealed class PeripheralDevice
     public bool IsPinned { get; set; }
     public bool IsHidden { get; set; }
     public bool IsDemo { get; init; }
+    public bool IsDualMode { get; set; }
     public required string ProviderName { get; init; }
 
     public TimeSpan? EstimatedRemaining { get; set; }
@@ -40,6 +41,9 @@ public sealed class PeripheralDevice
 
     public DateTimeOffset LastUpdatedUtc { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? LastChargedUtc { get; set; }
+    public int? LastKnownBatteryPercent { get; set; }
+    public DateTimeOffset? LastKnownReadingUtc { get; set; }
+    public bool IsBatteryCached { get; set; }
 
     public int? CustomLowThreshold { get; set; }
     public int? CustomCriticalThreshold { get; set; }
@@ -60,7 +64,8 @@ public sealed class PeripheralDevice
         int? batteryPercent = null,
         ChargingState? chargingState = null,
         bool? isConnected = null,
-        string? providerName = null) => new()
+        string? providerName = null,
+        string? nativeName = null) => new()
     {
         Id = Id,
         HardwareId = HardwareId,
@@ -69,7 +74,7 @@ public sealed class PeripheralDevice
         VendorId = VendorId,
         ProductId = ProductId,
         SerialNumber = SerialNumber,
-        NativeName = NativeName,
+        NativeName = string.IsNullOrWhiteSpace(nativeName) ? NativeName : nativeName,
         CustomName = CustomName,
         Kind = Kind,
         CustomKind = CustomKind,
@@ -84,6 +89,7 @@ public sealed class PeripheralDevice
         IsPinned = IsPinned,
         IsHidden = IsHidden,
         IsDemo = IsDemo,
+        IsDualMode = IsDualMode,
         ProviderName = providerName ?? ProviderName,
         EstimatedRemaining = EstimatedRemaining,
         EstimateConfidence = EstimateConfidence,
@@ -91,6 +97,9 @@ public sealed class PeripheralDevice
         RechargeInsight = RechargeInsight,
         LastUpdatedUtc = LastUpdatedUtc,
         LastChargedUtc = LastChargedUtc,
+        LastKnownBatteryPercent = LastKnownBatteryPercent,
+        LastKnownReadingUtc = LastKnownReadingUtc,
+        IsBatteryCached = IsBatteryCached,
         CustomLowThreshold = CustomLowThreshold,
         CustomCriticalThreshold = CustomCriticalThreshold,
         NotificationsEnabled = NotificationsEnabled,

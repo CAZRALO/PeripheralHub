@@ -63,6 +63,14 @@
     <sys:String x:Key="Str_TaskbarBarEnable">Show live battery bar directly on the Taskbar</sys:String>
     <sys:String x:Key="Str_TaskbarBarMode">Taskbar Bar Placement Mode</sys:String>
     <sys:String x:Key="Str_TaskbarBarTransparent">Transparent background blending into Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarShowName">Show device names on Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarShowMiniBar">Show mini battery progress bar under each device</sys:String>
+    <sys:String x:Key="Str_TaskbarBarOnlyBattery">Only show battery-reporting devices on Taskbar</sys:String>
+    <sys:String x:Key="Str_TaskbarBarDisplayMode">Taskbar Pill Display Style</sys:String>
+    <sys:String x:Key="Str_HubKpiConnected">Connected</sys:String>
+    <sys:String x:Key="Str_HubKpiLowest">Lowest Battery</sys:String>
+    <sys:String x:Key="Str_HubKpiShortest">Shortest Runtime</sys:String>
+    <sys:String x:Key="Str_HubKpiTaskbar">Taskbar Bar</sys:String>
     <sys:String x:Key="Str_TaskbarBarMaxDevices">Max devices shown on Taskbar</sys:String>
     <sys:String x:Key="Str_TaskbarBarOffsetX">Horizontal fine offset (px)</sys:String>
     <sys:String x:Key="Str_LocateTaskbarBar">Bring to Front / Locate Bar</sys:String>
@@ -106,10 +114,15 @@
     <sys:String x:Key="Str_RegisterShortcut">Register Start Menu Shortcut (for Pin to taskbar)</sys:String>
     <sys:String x:Key="Str_SysHeader">Startup &amp; Hardware Protocols</sys:String>
     <sys:String x:Key="Str_LaunchStartup">Launch automatically at Windows startup</sys:String>
-    <sys:String x:Key="Str_Enable24GHz">Enable 2.4GHz USB Dongle scan (Logitech, Razer, SteelSeries, Corsair, Keychron)</sys:String>
+    <sys:String x:Key="Str_Enable24GHz">Enable 2.4GHz USB Dongle scan (Logitech, Razer, SteelSeries, Corsair, Keychron, HyperX, ASUS ROG, AULA/VGN/VXE)</sys:String>
     <sys:String x:Key="Str_EnableBleGatt">Enable direct BLE GATT Battery Service probe (0x180F)</sys:String>
     <sys:String x:Key="Str_EnableDemo">Enable Demo Devices Mode (preview without physical hardware)</sys:String>
     <sys:String x:Key="Str_PollInterval">Background Poll Interval</sys:String>
     <sys:String x:Key="Str_DiagTitle">Hardware Scan Diagnostics</sys:String>
     <sys:String x:Key="Str_CopyLog">Copy Log</sys:String>
+    <sys:String x:Key="Str_SearchPlaceholder">Search devices by name, brand...</sys:String>
+    <sys:String x:Key="Str_MaintenanceHeader">Data, Maintenance &amp; Updates</sys:String>
+    <sys:String x:Key="Str_CheckUpdate">Check for Updates (GitHub)</sys:String>
+    <sys:String x:Key="Str_ClearHistory">Clear Battery History</sys:String>
+    <sys:String x:Key="Str_ResetDefaults">Reset Settings to Defaults</sys:String>
 </ResourceDictionary>

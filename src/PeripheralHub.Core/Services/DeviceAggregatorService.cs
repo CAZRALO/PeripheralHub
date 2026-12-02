@@ -1,10 +1,11 @@
 using PeripheralHub.Core.Models;
+using PeripheralHub.Core.Protocols;
 
 namespace PeripheralHub.Core.Services;
 
 /// <summary>
 /// Merges devices reported by multiple hardware providers (2.4GHz HID, BLE GATT, Gamepad, BT PnP),
-/// deduplicates overlapping endpoints, and applies user customizations.
+/// deduplicates overlapping endpoints, resolves generic USB dongle names, and applies user customizations.
 /// </summary>
 public sealed class DeviceAggregatorService
 {
@@ -34,6 +35,9 @@ public sealed class DeviceAggregatorService
                 merged[existingIdx] = MergePair(merged[existingIdx], candidate);
             }
         }
+
+        ResolveGenericDongleNames(merged);
+        CollapseDualModeSiblings(merged);
 
         // Apply persisted customizations
         foreach (var device in merged)
@@ -120,5 +124,77 @@ public sealed class DeviceAggregatorService
             ProviderName = primary.BatteryPercent.HasValue ? primary.ProviderName : secondary.ProviderName,
             LastUpdatedUtc = primary.LastUpdatedUtc > secondary.LastUpdatedUtc ? primary.LastUpdatedUtc : secondary.LastUpdatedUtc
         };
+    }
+
+    private static void ResolveGenericDongleNames(List<PeripheralDevice> merged)
+    {
+        for (int i = 0; i < merged.Count; i++)
+        {
+            var dev = merged[i];
+            if (dev.Transport != ConnectionTransport.Dongle24GHz || !DeviceNameFormatter.IsGenericUsbName(dev.NativeName))
+                continue;
+
+            string? resolvedName = null;
+            if (dev.VendorId is { } vid && dev.ProductId is { } pid)
+                resolvedName = DeviceNameFormatter.LookupKnownUsbName(vid, pid);
+
+            if (string.IsNullOrWhiteSpace(resolvedName) && dev.Kind != DeviceKind.Generic)
+            {
+                var btMatches = merged
+                    .Where(other => !ReferenceEquals(other, dev) &&
+                                    other.IsPaired &&
+                                    !other.IsConnected &&
+                                    other.Transport is ConnectionTransport.BluetoothLE or ConnectionTransport.BluetoothClassic &&
+                                    other.Kind == dev.Kind &&
+                                    !DeviceNameFormatter.IsGenericUsbName(other.NativeName))
+                    .Select(other => DeviceNameFormatter.CleanDisplayName(other.NativeName))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                if (btMatches.Count == 1)
+                    resolvedName = btMatches[0];
+            }
+
+            resolvedName ??= DeviceNameFormatter.FormatGenericFallback(dev.Kind);
+            if (!string.Equals(resolvedName, dev.NativeName, StringComparison.Ordinal))
+            {
+                merged[i] = dev.CloneWith(nativeName: resolvedName);
+            }
+        }
+    }
+
+    private static void CollapseDualModeSiblings(List<PeripheralDevice> merged)
+    {
+        var redundantBtIndices = new HashSet<int>();
+
+        for (int i = 0; i < merged.Count; i++)
+        {
+            var dongle = merged[i];
+            if (dongle.Transport != ConnectionTransport.Dongle24GHz || !dongle.IsConnected)
+                continue;
+
+            for (int j = 0; j < merged.Count; j++)
+            {
+                if (i == j || redundantBtIndices.Contains(j)) continue;
+                var bt = merged[j];
+                if (bt.IsConnected || bt.Transport is not (ConnectionTransport.BluetoothLE or ConnectionTransport.BluetoothClassic))
+                    continue;
+                if (bt.Kind != dongle.Kind && bt.Kind != DeviceKind.Generic && dongle.Kind != DeviceKind.Generic)
+                    continue;
+
+                if (DeviceNameFormatter.AreEquivalentModelNames(dongle.NativeName, bt.NativeName))
+                {
+                    dongle.IsDualMode = true;
+                    redundantBtIndices.Add(j);
+                }
+            }
+        }
+
+        if (redundantBtIndices.Count == 0) return;
+
+        foreach (int idx in redundantBtIndices.OrderByDescending(x => x))
+        {
+            merged.RemoveAt(idx);
+        }
     }
 }

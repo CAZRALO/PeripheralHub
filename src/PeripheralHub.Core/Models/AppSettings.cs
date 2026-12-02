@@ -48,6 +48,11 @@ public sealed class AppSettings
     public TaskbarBarPlacementMode TaskbarBarPlacementMode { get; set; } = TaskbarBarPlacementMode.OnTaskbar;
     public bool TaskbarBarAutoSnap { get; set; } = true;
     public bool TaskbarBarTransparentBg { get; set; } = true;
+    public bool TaskbarBarShowDeviceName { get; set; } = true;
+    public bool TaskbarBarShowMiniBar { get; set; } = true;
+    public bool TaskbarBarShowConnectedWithoutBattery { get; set; } = true;
+    public TaskbarBarDisplayMode TaskbarBarDisplayMode { get; set; } = TaskbarBarDisplayMode.CompactNameAndPercent;
+    public bool TaskbarBarHideNoBatteryWhenBatteryPresent { get; set; } = true;
     public int TaskbarBarOffsetX { get; set; } = 0;
     public int TaskbarBarMaxDevices { get; set; } = 3;
     public double? TaskbarBarCustomLeft { get; set; }

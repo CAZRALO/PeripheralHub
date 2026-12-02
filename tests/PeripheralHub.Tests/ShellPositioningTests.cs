@@ -106,4 +106,47 @@ public class ShellPositioningTests
         Assert.Equal(1760, ptDrag.X);
         Assert.Equal(0, ptDrag.Y);
     }
+
+    [Fact]
+    public void TaskbarBar_AvoidsMusicBarAndSiblingWidgets_WithoutOverlap()
+    {
+        var workBottom = new ScreenRect(0, 0, 1920, 1032);
+        var taskbarBottom = new ScreenRect(0, 1032, 1920, 1080);
+        var trayNotify = new ScreenRect(1720, 1032, 1920, 1080);
+        var musicBar = new ScreenRect(1540, 1038, 1710, 1074);
+
+        var pt = TaskbarBarPlacementCalculator.CalculateBarTopLeft(
+            Monitor1080,
+            workBottom,
+            taskbarBottom,
+            trayNotify,
+            barWidth: 104,
+            barHeight: 32,
+            TaskbarBarPlacementMode.OnTaskbar,
+            offsetX: 0,
+            customLeft: null,
+            customTop: null,
+            occupiedRects: [musicBar]);
+
+        Assert.Equal(1426, pt.X); // 1540 - 104 - 10 = 1426
+        Assert.True(pt.X + 104 <= musicBar.Left);
+
+        // Chained multi-obstacle avoidance (MusicBar + second floating taskbar widget)
+        var secondWidget = new ScreenRect(1400, 1038, 1520, 1074);
+        var pt2 = TaskbarBarPlacementCalculator.CalculateBarTopLeft(
+            Monitor1080,
+            workBottom,
+            taskbarBottom,
+            trayNotify,
+            barWidth: 104,
+            barHeight: 32,
+            TaskbarBarPlacementMode.OnTaskbar,
+            offsetX: 0,
+            customLeft: null,
+            customTop: null,
+            occupiedRects: [musicBar, secondWidget]);
+
+        Assert.Equal(1286, pt2.X); // 1400 - 104 - 10 = 1286
+        Assert.True(pt2.X + 104 <= secondWidget.Left);
+    }
 }

@@ -92,4 +92,47 @@ public class DeviceAggregatorTests
         Assert.Equal(DeviceKind.Earbuds,
             PeripheralHub.Core.Protocols.DeviceClassifier.ClassifyFromMetadata("soundcore Liberty 5", aepCategory: "Audio.Headset"));
     }
+
+    [Fact]
+    public void ResolvesGeneric24GHzDongleNameFromUniquePairedBluetoothSibling_AndFormatsCompactTaskbarName()
+    {
+        var agg = new DeviceAggregatorService();
+
+        var dongleMouse = new PeripheralDevice
+        {
+            Id = "hid:1D57:FA60:0",
+            VendorId = 0x1D57,
+            ProductId = 0xFA60,
+            NativeName = "2.4G Wireless Mouse",
+            Kind = DeviceKind.Mouse,
+            Transport = ConnectionTransport.Dongle24GHz,
+            BatteryPercent = 78,
+            IsConnected = true,
+            IsPaired = true,
+            ProviderName = "2.4GHz Passive HID"
+        };
+
+        var btSibling = new PeripheralDevice
+        {
+            Id = "bt:AABBCCDDEEFF",
+            NativeName = "AULA-SC650",
+            Kind = DeviceKind.Mouse,
+            Transport = ConnectionTransport.BluetoothLE,
+            IsConnected = false,
+            IsPaired = true,
+            ProviderName = "Bluetooth PnP"
+        };
+
+        var merged = agg.Aggregate([(50, dongleMouse), (20, btSibling)], new Dictionary<string, DeviceCustomization>(), null);
+        Assert.Single(merged);
+        Assert.Equal("AULA SC650", merged[0].DisplayName);
+        Assert.True(merged[0].IsDualMode);
+        Assert.True(merged[0].IsConnected);
+
+        Assert.Equal("Logitech PRO X SUPERLIGHT", PeripheralHub.Core.Protocols.DeviceNameFormatter.LookupKnownUsbName(0x046D, 0xC547));
+        Assert.Equal("SC650", PeripheralHub.Core.Protocols.DeviceNameFormatter.FormatCompactTaskbarName("AULA SC650", DeviceKind.Mouse, 10));
+        Assert.Equal("Mouse", PeripheralHub.Core.Protocols.DeviceNameFormatter.FormatCompactTaskbarName("2.4G Wireless Mouse", DeviceKind.Mouse, 10));
+        Assert.Equal("Liberty 5", PeripheralHub.Core.Protocols.DeviceNameFormatter.FormatCompactTaskbarName("soundcore Liberty 5", DeviceKind.Earbuds, 10));
+        Assert.Equal("Max5c", PeripheralHub.Core.Protocols.DeviceNameFormatter.FormatCompactTaskbarName("UGREEN HiTune Max5c", DeviceKind.Earbuds, 10));
+    }
 }

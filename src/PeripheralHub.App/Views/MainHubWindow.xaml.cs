@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shell;
 using Microsoft.Win32;
 using PeripheralHub.App.Controls;
@@ -18,6 +19,7 @@ public partial class MainHubWindow : Window
     private readonly Action _testOverlayAction;
     private readonly Func<string> _locateTaskbarBarAction;
     private bool _loadingUi = true;
+    private string? _pendingUpdateUrl;
 
     private sealed record ComboOpt<T>(T Value, string Label);
 
@@ -46,6 +48,10 @@ public partial class MainHubWindow : Window
             DwmHelper.TrimWorkingSet();
         };
 
+        _coordinator.ScanStateChanged += () =>
+        {
+            if (IsVisible) UpdateSidebarHealth();
+        };
         _coordinator.DevicesUpdated += () =>
         {
             if (IsVisible) RefreshAllVisibleViews();
@@ -103,6 +109,14 @@ public partial class MainHubWindow : Window
             new(TaskbarBarPlacementMode.FreeDrag, vi ? "Kéo thả tự do (Seelen UI / Windhawk)" : "Free Drag (Seelen UI / Windhawk)")
         };
         TaskbarBarModeCombo.DisplayMemberPath = nameof(ComboOpt<TaskbarBarPlacementMode>.Label);
+
+        TaskbarBarDisplayModeCombo.ItemsSource = new List<ComboOpt<TaskbarBarDisplayMode>>
+        {
+            new(TaskbarBarDisplayMode.CompactNameAndPercent, vi ? "Tiêu chuẩn: Icon + Tên ngắn + %" : "Standard: Icon + Short Name + %"),
+            new(TaskbarBarDisplayMode.IconAndPercent, vi ? "Gọn: Chỉ Icon + %" : "Compact: Icon + % Only"),
+            new(TaskbarBarDisplayMode.IconOnlyBar, vi ? "Tối giản: Chỉ Icon + Thanh pin" : "Minimal: Icon + Mini Bar")
+        };
+        TaskbarBarDisplayModeCombo.DisplayMemberPath = nameof(ComboOpt<TaskbarBarDisplayMode>.Label);
 
         TaskbarBarMaxCombo.ItemsSource = new List<ComboOpt<int>>
         {
@@ -247,6 +261,9 @@ public partial class MainHubWindow : Window
 
         TaskbarBarEnableToggle.IsChecked = s.TaskbarBarEnabled;
         TaskbarBarTransparentToggle.IsChecked = s.TaskbarBarTransparentBg;
+        TaskbarBarShowNameToggle.IsChecked = s.TaskbarBarShowDeviceName;
+        TaskbarBarShowMiniBarToggle.IsChecked = s.TaskbarBarShowMiniBar;
+        TaskbarBarOnlyBatteryToggle.IsChecked = s.TaskbarBarHideNoBatteryWhenBatteryPresent;
         TaskbarBarOffsetSlider.Value = s.TaskbarBarOffsetX;
         TaskbarBarOffsetLbl.Text = vi
             ? $"Tinh chỉnh vị trí ngang: {s.TaskbarBarOffsetX:+#;-#;0} px"
@@ -255,6 +272,7 @@ public partial class MainHubWindow : Window
             ? TaskbarBarPlacementMode.FreeDrag
             : s.TaskbarBarPlacementMode;
         SelectCombo(TaskbarBarModeCombo, effectiveMode);
+        SelectCombo(TaskbarBarDisplayModeCombo, s.TaskbarBarDisplayMode);
         SelectCombo(TaskbarBarMaxCombo, s.TaskbarBarMaxDevices);
 
         WidgetEnableToggle.IsChecked = s.WidgetEnabled;
@@ -301,18 +319,26 @@ public partial class MainHubWindow : Window
         box.SelectedItem = list.FirstOrDefault(i => EqualityComparer<T>.Default.Equals(i.Value, value)) ?? list.FirstOrDefault();
     }
 
-    private void RefreshAllVisibleViews()
+    private void UpdateSidebarHealth()
     {
-        if (_coordinator is null || SidebarHealthTitle is null || PageDevices is null) return;
-
+        if (_coordinator is null || SidebarHealthTitle is null) return;
         bool vi = _coordinator.LocalizationService.IsVietnamese;
         var connected = _coordinator.Devices.Where(d => d.IsConnected && !d.IsHidden).ToList();
         var low = connected.Count(d => d.BatteryPercent.HasValue && d.BatteryPercent.Value <= _coordinator.Settings.LowBatteryThreshold);
 
-        SidebarHealthTitle.Text = vi ? $"{connected.Count} thiết bị đang bật" : $"{connected.Count} active devices";
+        SidebarHealthTitle.Text = _coordinator.IsScanning
+            ? (vi ? "Đang quét thiết bị..." : "Scanning peripherals...")
+            : (vi ? $"{connected.Count} thiết bị đang bật" : $"{connected.Count} active devices");
         SidebarHealthSub.Text = low > 0
             ? (vi ? $"{low} thiết bị sắp hết pin" : $"{low} device(s) running low")
             : (vi ? "Tất cả pin đều ở mức tốt" : "All connected peripherals healthy");
+    }
+
+    private void RefreshAllVisibleViews()
+    {
+        if (_coordinator is null || SidebarHealthTitle is null || PageDevices is null) return;
+
+        UpdateSidebarHealth();
 
         if (PageDevices.Visibility == Visibility.Visible) RebuildDevicesGrid();
         if (PageHistory.Visibility == Visibility.Visible) RefreshHistoryCombo(null);
@@ -365,7 +391,51 @@ public partial class MainHubWindow : Window
         else if (FilterOffline.IsChecked == true)
             query = query.Where(d => !d.IsConnected);
 
+        string search = DeviceSearchBox?.Text?.Trim() ?? string.Empty;
+        if (SearchPlaceholderText is not null)
+            SearchPlaceholderText.Visibility = string.IsNullOrEmpty(search) ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(d =>
+                d.DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                d.NativeName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                d.TransportBadge.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                d.ProviderName.Contains(search, StringComparison.OrdinalIgnoreCase));
+        }
+
         var list = query.ToList();
+        var allVisible = _coordinator.Devices.Where(d => !d.IsHidden).ToList();
+        var active = allVisible.Where(d => d.IsConnected).ToList();
+        var lowestBat = active.Where(d => d.BatteryPercent.HasValue).OrderBy(d => d.BatteryPercent!.Value).FirstOrDefault();
+        var shortestRem = active.Where(d => d.EstimatedRemaining.HasValue).OrderBy(d => d.EstimatedRemaining!.Value).FirstOrDefault();
+
+        HubKpiConnectedVal.Text = vi ? $"{active.Count} / {allVisible.Count}" : $"{active.Count} / {allVisible.Count}";
+        if (lowestBat is { BatteryPercent: { } minPct })
+        {
+            HubKpiLowestVal.Text = $"{minPct}% · {PeripheralHub.Core.Protocols.DeviceNameFormatter.FormatCompactTaskbarName(lowestBat.DisplayName, lowestBat.EffectiveKind, 10)}";
+            HubKpiLowestVal.Foreground = DeviceGlyphHelper.GetBatteryBrush(
+                minPct, lowestBat.ChargingState,
+                lowestBat.CustomLowThreshold ?? _coordinator.Settings.LowBatteryThreshold,
+                lowestBat.CustomCriticalThreshold ?? _coordinator.Settings.CriticalBatteryThreshold);
+        }
+        else
+        {
+            HubKpiLowestVal.Text = "--";
+            HubKpiLowestVal.Foreground = (Brush)FindResource("TextPrimaryBrush");
+        }
+        HubKpiShortestVal.Text = shortestRem?.EstimatedRemaining is { } sr
+            ? DeviceGlyphHelper.FormatRemaining(sr, vi)
+            : (active.Count > 0 ? (vi ? "Đang học..." : "Learning...") : "--");
+        HubKpiTaskbarVal.Text = _coordinator.Settings.TaskbarBarEnabled
+            ? (_coordinator.Settings.TaskbarBarDisplayMode switch
+            {
+                TaskbarBarDisplayMode.IconAndPercent => vi ? "Đang bật · Gọn" : "Active · Compact",
+                TaskbarBarDisplayMode.IconOnlyBar => vi ? "Đang bật · Tối giản" : "Active · Minimal",
+                _ => vi ? "Đang bật · Tiêu chuẩn" : "Active · Standard"
+            })
+            : (vi ? "Đang tắt" : "Disabled");
+
         DevicesPageSubtitle.Text = vi
             ? $"Hiển thị {list.Count} thiết bị · Nguồn dữ liệu: Bluetooth + BLE GATT + 2.4GHz HID + Tay cầm"
             : $"Showing {list.Count} device(s) · Sources: Bluetooth + BLE GATT + 2.4GHz HID + Gamepads";
@@ -418,15 +488,21 @@ public partial class MainHubWindow : Window
             Foreground = (Brush)FindResource("TextPrimaryBrush")
         });
 
-        string sub = $"{dev.TransportBadge} · {dev.ProviderName}";
+        string badge = dev.IsDualMode ? $"{dev.TransportBadge} · Dual-Mode" : dev.TransportBadge;
+        string sub = $"{badge} · {dev.ProviderName}";
         if (dev.VoltageMillivolts is { } mv) sub += $" · {mv}mV";
-        titleCol.Children.Add(new TextBlock
+        if (dev.CustomLowThreshold.HasValue) sub += $" · ⚠ {low}%/{crit}%";
+        if (dev.IsBatteryCached) sub += vi ? " · Gần nhất" : " · Cached";
+        var subBlock = new TextBlock
         {
             Text = sub,
             FontSize = 11.5,
             TextTrimming = TextTrimming.CharacterEllipsis,
             Foreground = (Brush)FindResource("TextSecondaryBrush")
-        });
+        };
+        if (dev.VendorId is { } vid && dev.ProductId is { } pid)
+            subBlock.ToolTip = $"USB VID:{vid:X4} PID:{pid:X4}" + (!string.IsNullOrWhiteSpace(dev.SerialNumber) ? $" · S/N: {dev.SerialNumber}" : "");
+        titleCol.Children.Add(subBlock);
         Grid.SetColumn(titleCol, 1);
         top.Children.Add(titleCol);
 
@@ -456,13 +532,25 @@ public partial class MainHubWindow : Window
         }
 
         // Forecast / Status line
+        string offlineLabel = dev.LastKnownBatteryPercent is { } lastPct
+            ? (vi
+                ? $"Đã ghép nối · Ngoại tuyến · Pin gần nhất {lastPct}% ({dev.LastKnownReadingUtc?.ToLocalTime():HH:mm})"
+                : $"Paired · Offline · Last {lastPct}% ({dev.LastKnownReadingUtc?.ToLocalTime():HH:mm})")
+            : (vi ? "Đã ghép nối · Đang ngoại tuyến" : "Paired · Offline");
+
+        string connectedFallback = !dev.BatteryPercent.HasValue
+            ? (dev.ProviderName == "2.4GHz Passive HID"
+                ? (vi ? "Đang kết nối · Di chuyển thiết bị để nhận % pin" : "Connected · Move device to read battery %")
+                : (vi ? "Đang kết nối ổn định (phần cứng không báo %)" : "Connected stably (hardware reports no %)"))
+            : (vi ? "Đang kết nối · Đang học tốc độ hao pin" : "Connected · Learning drain rate");
+
         string statusLine = dev.ChargingState == ChargingState.Charging
             ? (vi ? "⚡ Đang sạc" : "⚡ Charging")
             : dev.EstimatedRemaining is { } rem
                 ? (vi ? $"Ước tính còn {DeviceGlyphHelper.FormatRemaining(rem, true)} ({dev.DrainRatePerHour:F1}%/giờ)" : $"Est. {DeviceGlyphHelper.FormatRemaining(rem, false)} left ({dev.DrainRatePerHour:F1}%/h)")
                 : dev.IsConnected
-                    ? (vi ? "Đang kết nối · Đang thu thập log pin" : "Connected · Collecting drain history")
-                    : (vi ? "Đã ghép nối · Đang ngoại tuyến" : "Paired · Offline");
+                    ? connectedFallback
+                    : offlineLabel;
 
         stack.Children.Add(new TextBlock
         {
@@ -486,7 +574,14 @@ public partial class MainHubWindow : Window
             connBtn.Click += async (_, _) =>
             {
                 connBtn.IsEnabled = false;
-                await _coordinator.ToggleConnectionAsync(dev);
+                var res = await _coordinator.ToggleConnectionAsync(dev);
+                DevicesActionBanner.Visibility = Visibility.Visible;
+                DevicesActionBannerText.Text = res.Success
+                    ? (vi ? (dev.IsConnected ? $"Đã ngắt kết nối {dev.DisplayName}." : $"Đã kết nối {dev.DisplayName}.") : res.Message)
+                    : (vi ? $"{dev.DisplayName}: {res.Message}" : $"{dev.DisplayName}: {res.Message}");
+                DevicesActionBtBtn.Visibility = !res.Success && res.SuggestSettingsFallback
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
                 connBtn.IsEnabled = true;
             };
             actions.Children.Add(connBtn);
@@ -512,7 +607,15 @@ public partial class MainHubWindow : Window
             var dlg = new DeviceEditDialog(dev, _coordinator.ThemeService, _coordinator.Settings.Backdrop, vi) { Owner = this };
             if (dlg.ShowDialog() == true)
             {
-                await _coordinator.SaveDeviceCustomizationAsync(dev.Id, dlg.ResultCustomName, dlg.ResultCustomKind, dlg.ResultIsHidden, dlg.ResultNotificationsEnabled);
+                await _coordinator.SaveDeviceCustomizationAsync(
+                    dev.Id,
+                    dlg.ResultCustomName,
+                    dlg.ResultCustomKind,
+                    dlg.ResultIsHidden,
+                    dlg.ResultNotificationsEnabled,
+                    dlg.ResultCustomLowThreshold,
+                    dlg.ResultCustomCriticalThreshold,
+                    dlg.ResultClearCustomThresholds);
             }
         };
         actions.Children.Add(editBtn);
@@ -637,6 +740,15 @@ public partial class MainHubWindow : Window
         PageAlerts.Visibility = NavAlerts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = NavSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         RefreshAllVisibleViews();
+
+        if (PagesHostGrid is not null && PageSlideTransform is not null)
+        {
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            PageSlideTransform.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(130)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+            PagesHostGrid.BeginAnimation(OpacityProperty,
+                new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(120)) { FillBehavior = FillBehavior.Stop });
+        }
     }
 
     private void OnFilterChanged(object sender, RoutedEventArgs e)
@@ -644,6 +756,15 @@ public partial class MainHubWindow : Window
         if (_loadingUi || _coordinator is null || HubDevicesWrap is null || FilterBt is null) return;
         RebuildDevicesGrid();
     }
+
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingUi || _coordinator is null || HubDevicesWrap is null) return;
+        RebuildDevicesGrid();
+    }
+
+    private void OnDismissActionBannerClick(object sender, RoutedEventArgs e)
+        => DevicesActionBanner.Visibility = Visibility.Collapsed;
 
     private async void OnHistorySelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -678,6 +799,13 @@ public partial class MainHubWindow : Window
         {
             s.TaskbarBarEnabled = TaskbarBarEnableToggle.IsChecked ?? true;
             s.TaskbarBarTransparentBg = TaskbarBarTransparentToggle.IsChecked ?? true;
+            s.TaskbarBarShowDeviceName = TaskbarBarShowNameToggle.IsChecked ?? true;
+            s.TaskbarBarShowMiniBar = TaskbarBarShowMiniBarToggle.IsChecked ?? true;
+            s.TaskbarBarHideNoBatteryWhenBatteryPresent = TaskbarBarOnlyBatteryToggle.IsChecked ?? true;
+            if (!s.TaskbarBarShowDeviceName && s.TaskbarBarDisplayMode == TaskbarBarDisplayMode.CompactNameAndPercent)
+                s.TaskbarBarDisplayMode = TaskbarBarDisplayMode.IconAndPercent;
+            else if (s.TaskbarBarShowDeviceName && s.TaskbarBarDisplayMode == TaskbarBarDisplayMode.IconAndPercent)
+                s.TaskbarBarDisplayMode = TaskbarBarDisplayMode.CompactNameAndPercent;
         });
     }
 
@@ -690,6 +818,11 @@ public partial class MainHubWindow : Window
             {
                 s.TaskbarBarPlacementMode = modeOpt.Value;
                 s.TaskbarBarAutoSnap = modeOpt.Value != TaskbarBarPlacementMode.FreeDrag;
+            }
+            if (TaskbarBarDisplayModeCombo.SelectedItem is ComboOpt<TaskbarBarDisplayMode> dispOpt)
+            {
+                s.TaskbarBarDisplayMode = dispOpt.Value;
+                s.TaskbarBarShowDeviceName = dispOpt.Value == TaskbarBarDisplayMode.CompactNameAndPercent;
             }
             if (TaskbarBarMaxCombo.SelectedItem is ComboOpt<int> opt)
                 s.TaskbarBarMaxDevices = opt.Value;
@@ -873,6 +1006,76 @@ public partial class MainHubWindow : Window
     private void OnCopyDiagClick(object sender, RoutedEventArgs e)
     {
         Clipboard.SetText(DiagLogBox.Text);
+    }
+
+    private async void OnCheckUpdatesClick(object sender, RoutedEventArgs e)
+    {
+        bool vi = _coordinator.LocalizationService.IsVietnamese;
+        CheckUpdatesBtn.IsEnabled = false;
+        DownloadUpdateBtn.Visibility = Visibility.Collapsed;
+        UpdateStatusText.Text = vi ? "Đang kiểm tra bản phát hành mới trên GitHub..." : "Checking GitHub Releases...";
+
+        var res = await UpdateCheckService.CheckLatestAsync();
+        if (!res.Success)
+        {
+            UpdateStatusText.Text = vi
+                ? $"Không thể kiểm tra cập nhật ({res.ErrorMessage}). Phiên bản hiện tại: v{res.CurrentVersion}."
+                : $"Could not check updates ({res.ErrorMessage}). Current: v{res.CurrentVersion}.";
+        }
+        else if (res.HasUpdate && !string.IsNullOrWhiteSpace(res.ReleaseUrl))
+        {
+            _pendingUpdateUrl = res.ReleaseUrl;
+            DownloadUpdateBtn.Content = vi ? $"Tải {res.LatestVersion}" : $"Download {res.LatestVersion}";
+            DownloadUpdateBtn.Visibility = Visibility.Visible;
+            UpdateStatusText.Text = vi
+                ? $"Đã có bản mới {res.LatestVersion} (bản hiện tại: v{res.CurrentVersion})."
+                : $"New release {res.LatestVersion} available (current: v{res.CurrentVersion}).";
+        }
+        else
+        {
+            _pendingUpdateUrl = null;
+            UpdateStatusText.Text = vi
+                ? $"Bạn đang dùng phiên bản mới nhất (v{res.CurrentVersion})."
+                : $"You are on the latest version (v{res.CurrentVersion}).";
+        }
+
+        CheckUpdatesBtn.IsEnabled = true;
+    }
+
+    private void OnOpenUpdateReleaseClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_pendingUpdateUrl)) return;
+        try { Process.Start(new ProcessStartInfo(_pendingUpdateUrl) { UseShellExecute = true }); } catch { }
+    }
+
+    private async void OnClearHistoryClick(object sender, RoutedEventArgs e)
+    {
+        bool vi = _coordinator.LocalizationService.IsVietnamese;
+        var res = MessageBox.Show(
+            this,
+            vi ? "Xóa toàn bộ lịch sử biểu đồ pin và phiên sạc? Tên tùy chỉnh và thiết lập cảnh báo riêng của từng thiết bị vẫn được giữ nguyên." : "Clear all recorded battery history and charge sessions? Custom device names and per-device thresholds will be kept.",
+            vi ? "Xác nhận xóa lịch sử" : "Confirm Clear History",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (res != MessageBoxResult.Yes) return;
+        await _coordinator.ClearBatteryHistoryAsync();
+        UpdateStatusText.Text = vi ? "Đã xóa lịch sử pin thành công." : "Battery history cleared.";
+    }
+
+    private void OnResetDefaultsClick(object sender, RoutedEventArgs e)
+    {
+        bool vi = _coordinator.LocalizationService.IsVietnamese;
+        var res = MessageBox.Show(
+            this,
+            vi ? "Khôi phục toàn bộ cài đặt giao diện, khay hệ thống, thanh Taskbar và ngưỡng cảnh báo về mặc định?" : "Reset all UI, tray, taskbar bar, and alert settings to defaults?",
+            vi ? "Khôi phục mặc định" : "Reset Settings",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (res != MessageBoxResult.Yes) return;
+        _coordinator.ResetSettingsToDefaults();
+        UpdateStatusText.Text = vi ? "Đã khôi phục cài đặt mặc định." : "Settings reset to defaults.";
     }
 
     private async void OnRefreshClick(object sender, RoutedEventArgs e) => await _coordinator.ScanNowAsync();

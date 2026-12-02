@@ -50,14 +50,14 @@ public sealed class BleGattBatteryProvider : IDeviceProvider
                         .AsTask(timeoutCts.Token).ConfigureAwait(false);
                     if (bleDevice is null) continue;
 
-                    var gattRes = await bleDevice.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Uncached)
+                    var gattRes = await bleDevice.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Cached)
                         .AsTask(timeoutCts.Token).ConfigureAwait(false);
 
                     if (gattRes.Status != GattCommunicationStatus.Success || gattRes.Services.Count == 0)
                         continue;
 
                     using var service = gattRes.Services[0];
-                    var charsRes = await service.GetCharacteristicsForUuidAsync(GattCharacteristicUuids.BatteryLevel, BluetoothCacheMode.Uncached)
+                    var charsRes = await service.GetCharacteristicsForUuidAsync(GattCharacteristicUuids.BatteryLevel, BluetoothCacheMode.Cached)
                         .AsTask(timeoutCts.Token).ConfigureAwait(false);
 
                     if (charsRes.Status != GattCommunicationStatus.Success || charsRes.Characteristics.Count == 0)
@@ -67,7 +67,12 @@ public sealed class BleGattBatteryProvider : IDeviceProvider
                         .AsTask(timeoutCts.Token).ConfigureAwait(false);
 
                     if (readRes.Status != GattCommunicationStatus.Success || readRes.Value is null || readRes.Value.Length == 0)
-                        continue;
+                    {
+                        readRes = await charsRes.Characteristics[0].ReadValueAsync(BluetoothCacheMode.Cached)
+                            .AsTask(timeoutCts.Token).ConfigureAwait(false);
+                        if (readRes.Status != GattCommunicationStatus.Success || readRes.Value is null || readRes.Value.Length == 0)
+                            continue;
+                    }
 
                     byte[] bytes = readRes.Value.ToArray();
                     int pct = Math.Clamp((int)bytes[0], 0, 100);

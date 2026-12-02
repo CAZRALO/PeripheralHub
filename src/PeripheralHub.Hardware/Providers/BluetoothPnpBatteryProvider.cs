@@ -188,6 +188,18 @@ public sealed class BluetoothPnpBatteryProvider : IDeviceProvider
             Win32SetupApi.SetupDiDestroyDeviceInfoList(bthLeRootSet);
         }
 
+        IntPtr hidSet = Win32SetupApi.SetupDiGetClassDevsW(
+            IntPtr.Zero,
+            "HID",
+            IntPtr.Zero,
+            Win32SetupApi.DIGCF_PRESENT | Win32SetupApi.DIGCF_ALLCLASSES);
+
+        if (hidSet != IntPtr.Zero && hidSet != new IntPtr(-1))
+        {
+            ScanSet(hidSet, index);
+            Win32SetupApi.SetupDiDestroyDeviceInfoList(hidSet);
+        }
+
         return index;
     }
 

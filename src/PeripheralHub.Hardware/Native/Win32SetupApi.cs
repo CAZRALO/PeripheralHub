@@ -20,6 +20,9 @@ internal static class Win32SetupApi
     public static readonly DEVPROPKEY DEVPKEY_Device_ContainerId = new(
         new Guid("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C"), 2);
 
+    public static readonly DEVPROPKEY DEVPKEY_Device_BusReportedDeviceDesc = new(
+        new Guid("540B947E-8B40-45BC-A8A2-6A0B894CBDA2"), 4);
+
     // DEVPKEY_Bluetooth_DeviceAddress
     public static readonly DEVPROPKEY DEVPKEY_Bluetooth_DeviceAddress = new(
         new Guid("2BD67D8B-8BEB-48D5-87E0-6CDA3428040A"), 1);

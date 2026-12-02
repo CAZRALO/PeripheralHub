@@ -186,6 +186,17 @@ public partial class BatteryHistoryChartControl : UserControl
             foreach (var p in _plottedPoints)
                 poly.Points.Add(p.Pt);
             ChartCanvas.Children.Add(poly);
+
+            if (_plottedPoints.Count <= 40)
+            {
+                foreach (var p in _plottedPoints)
+                {
+                    var marker = new Ellipse { Width = 5, Height = 5, Fill = accentBrush };
+                    Canvas.SetLeft(marker, p.Pt.X - 2.5);
+                    Canvas.SetTop(marker, p.Pt.Y - 2.5);
+                    ChartCanvas.Children.Add(marker);
+                }
+            }
         }
         else if (_plottedPoints.Count == 1)
         {
@@ -194,6 +205,19 @@ public partial class BatteryHistoryChartControl : UserControl
             Canvas.SetTop(dot, _plottedPoints[0].Pt.Y - 4);
             ChartCanvas.Children.Add(dot);
         }
+
+        int minPct = _readings.Min(r => r.BatteryPercent);
+        int maxPct = _readings.Max(r => r.BatteryPercent);
+        var minMaxLbl = new TextBlock
+        {
+            Text = $"Min {minPct}% · Max {maxPct}%",
+            FontSize = 10.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = textBrush
+        };
+        Canvas.SetRight(minMaxLbl, padRight);
+        Canvas.SetTop(minMaxLbl, 0);
+        ChartCanvas.Children.Add(minMaxLbl);
 
         _hoverGuide = new Line
         {
@@ -234,7 +258,8 @@ public partial class BatteryHistoryChartControl : UserControl
         _hoverDot.Visibility = Visibility.Visible;
 
         string stateTag = nearest.Reading.ChargingState == ChargingState.Charging ? " ⚡" : "";
-        TooltipPercentText.Text = $"{nearest.Reading.BatteryPercent}%{stateTag}";
+        string mvTag = nearest.Reading.VoltageMillivolts is { } mv ? $" ({mv}mV)" : "";
+        TooltipPercentText.Text = $"{nearest.Reading.BatteryPercent}%{stateTag}{mvTag}";
         TooltipTimeText.Text = nearest.Reading.TimestampUtc.ToLocalTime().ToString("dd/MM HH:mm");
 
         double tx = Math.Clamp(nearest.Pt.X + 10, 8, Math.Max(8, ChartCanvas.ActualWidth - 115));

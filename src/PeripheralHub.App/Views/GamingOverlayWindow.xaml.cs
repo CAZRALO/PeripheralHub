@@ -15,6 +15,7 @@ public partial class GamingOverlayWindow : Window
 {
     private readonly DeviceMonitorCoordinator _coordinator;
     private readonly DispatcherTimer _autoHideTimer;
+    private int _showSeq;
 
     internal GamingOverlayWindow(DeviceMonitorCoordinator coordinator)
     {
@@ -35,6 +36,7 @@ public partial class GamingOverlayWindow : Window
 
     public void ShowOverlay()
     {
+        _showSeq++;
         RebuildRows();
         UpdateLayout();
         Measure(new Size(Width, 400));
@@ -48,16 +50,25 @@ public partial class GamingOverlayWindow : Window
         _autoHideTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(_coordinator.Settings.OverlayDurationSeconds, 2, 12));
         _autoHideTimer.Start();
 
-        Opacity = 0;
+        BeginAnimation(OpacityProperty, null);
+        Opacity = 1;
         Show();
         DwmHelper.SetToolWindow(this, noActivate: true, clickThrough: true);
-        BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0.05, 1, TimeSpan.FromMilliseconds(160)) { FillBehavior = FillBehavior.Stop });
     }
 
     private void FadeOutAndHide()
     {
-        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(220));
-        fade.Completed += (_, _) => Hide();
+        int seq = _showSeq;
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(220)) { FillBehavior = FillBehavior.Stop };
+        fade.Completed += (_, _) =>
+        {
+            if (seq == _showSeq)
+            {
+                Opacity = 0;
+                Hide();
+            }
+        };
         BeginAnimation(OpacityProperty, fade);
     }
 
@@ -66,12 +77,16 @@ public partial class GamingOverlayWindow : Window
         RowsHost.Children.Clear();
         bool vi = _coordinator.LocalizationService.IsVietnamese;
         var connected = _coordinator.Devices.Where(d => d.IsConnected && !d.IsHidden && d.BatteryPercent.HasValue).Take(5).ToList();
+        if (connected.Count == 0)
+        {
+            connected = _coordinator.Devices.Where(d => d.IsConnected && !d.IsHidden).Take(4).ToList();
+        }
 
         if (connected.Count == 0)
         {
             RowsHost.Children.Add(new TextBlock
             {
-                Text = vi ? "Không có thiết bị báo pin đang kết nối" : "No active battery devices connected",
+                Text = vi ? "Không có thiết bị đang kết nối" : "No active peripherals connected",
                 FontSize = 12,
                 Foreground = (Brush)FindResource("TextSecondaryBrush")
             });
@@ -114,12 +129,17 @@ public partial class GamingOverlayWindow : Window
             Grid.SetColumn(nameTxt, 1);
             top.Children.Add(nameTxt);
 
+            string remStr = dev.EstimatedRemaining is { } est ? $" · {DeviceGlyphHelper.FormatRemaining(est, vi)}" : string.Empty;
             var pctTxt = new TextBlock
             {
-                Text = $"{dev.BatteryPercent}%{(dev.ChargingState == ChargingState.Charging ? " ⚡" : "")}",
+                Text = dev.BatteryPercent.HasValue
+                    ? $"{dev.BatteryPercent}%{(dev.ChargingState == ChargingState.Charging ? " ⚡" : "")}{remStr}"
+                    : dev.TransportBadge,
                 FontSize = 12.5,
                 FontWeight = FontWeights.Bold,
-                Foreground = DeviceGlyphHelper.GetBatteryBrush(dev.BatteryPercent, dev.ChargingState, low, crit),
+                Foreground = dev.BatteryPercent.HasValue
+                    ? DeviceGlyphHelper.GetBatteryBrush(dev.BatteryPercent, dev.ChargingState, low, crit)
+                    : (Brush)FindResource("TextSecondaryBrush"),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(pctTxt, 2);
@@ -128,16 +148,19 @@ public partial class GamingOverlayWindow : Window
             Grid.SetRow(top, 0);
             row.Children.Add(top);
 
-            var bar = new BatteryBarControl
+            if (dev.BatteryPercent.HasValue)
             {
-                Percent = dev.BatteryPercent,
-                ChargingState = dev.ChargingState,
-                LowThreshold = low,
-                CriticalThreshold = crit,
-                Margin = new Thickness(0, 4, 0, 0)
-            };
-            Grid.SetRow(bar, 1);
-            row.Children.Add(bar);
+                var bar = new BatteryBarControl
+                {
+                    Percent = dev.BatteryPercent,
+                    ChargingState = dev.ChargingState,
+                    LowThreshold = low,
+                    CriticalThreshold = crit,
+                    Margin = new Thickness(0, 4, 0, 0)
+                };
+                Grid.SetRow(bar, 1);
+                row.Children.Add(bar);
+            }
 
             RowsHost.Children.Add(row);
         }

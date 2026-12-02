@@ -1,12 +1,38 @@
-# Peripheral Battery & Device Hub v1.0.0
+# Peripheral Battery & Device Hub v1.0.1
 
 > **Gỡ bỏ hết bloatware của hãng — 1 bảng điều khiển chuẩn Windows 11 (~28 MB) để quản lý pin & kết nối mọi thiết bị ngoại vi.**
 >
-> *Replace heavy OEM suites (G Hub, Synapse, Armoury Crate, SteelSeries GG) with one lightweight native Windows 11 Fluent control center.*
+> *Replace heavy OEM suites (G Hub, Synapse, Armoury Crate, SteelSeries GG, NGENUITY) with one lightweight native Windows 11 Fluent control center.*
 
 ---
 
-## Tính năng chính trong phiên bản v1.0.0
+## Điểm mới trong phiên bản v1.0.1
+
+- **Taskbar Battery Bar & Tương thích Widget / Shell**:
+  - Sửa triệt để lỗi cắt xén góc phải (`SizeChanged` layout sync) và lỗi kích hoạt focus `WS_EX_NOACTIVATE` — bấm trái mở **Quick Flyout** neo sát ngay vị trí pill trên Taskbar, nhấp đúp mở **Device Hub**, bấm phải mở menu song ngữ (kèm submenu **Kết nối nhanh Bluetooth** 1-click).
+  - **Tự động né Widget trên thanh Taskbar**: Phát hiện vùng chiếm dụng của `MusicBar`, `TrafficMonitor`, `Yasb`, widget của **Seelen UI** / **Windhawk** và nút mũi tên chevron Windows 11 để tự dịch vị trí sang trái, không bị đè chéo.
+  - Hỗ trợ **Windows Auto-Hide Taskbar** (`ABM_GETSTATE`) và cho phép **`Shift + Kéo thả`** để tinh chỉnh vị trí ngang ngay trên Taskbar.
+  - 3 kiểu hiển thị gọn gàng (`Icon + Tên gọn + %`, `Icon + %`, `Chỉ Icon + Thanh pin`) cùng bộ lọc thông minh ẩn thiết bị chưa báo `%` pin khi đã có thiết bị báo pin thực.
+- **Nhận diện Thiết bị Thông minh & Gộp Dual-Mode / Tri-Mode**:
+  - Danh mục **35+ đầu thu USB `VID:PID`** phổ biến, bộ chuẩn hóa tên sạch & rút gọn thông minh trên Taskbar (ví dụ `AULA SC650` → `SC650`, `UGREEN HiTune Max5c` → `Max5c`).
+  - Suy luận chéo tên thiết bị 2.4GHz từ hồ sơ Bluetooth đã ghép đôi, và tự động **gộp bản sao BLE ngoại tuyến** vào thiết bị 2.4GHz đang hoạt động thành 1 thẻ duy nhất kèm huy hiệu **`Dual-Mode`**.
+- **Mở rộng Giao thức USB 2.4GHz & Khôi phục sau Sleep**:
+  - Thêm bộ lắng nghe thụ động HID (`03-8E-40-01-XX`) cho đầu thu **Beken / CompX / LXDDZ / AULA SC650 (`VID 0x1D57`)**, đồng thời chặn báo nhầm `0%` trên các dongle OEM (`05AC:024F`).
+  - Hỗ trợ mới **HyperX Wireless** (`0x0951` / `0x03F0`), **ASUS ROG Wireless** (`0x0B05`), và **CompX / Nordic / VGN / VXE / ATK / Darmoshark / AJAZZ** (`0x3554` / `0x248A`).
+  - Lắng nghe `SystemEvents.PowerModeChanged` (`Resume`) để tự reset USB HID listener sau khi máy thức dậy từ Sleep/Hibernate, kèm cache pin gần nhất từ SQLite (khôi phục ngay trong 4 giờ nếu chuột 2.4GHz chưa gửi gói mới).
+- **Tối ưu Hiệu năng, Độ mượt & Bộ nhớ (~47 MB RAM)**:
+  - Cache `HidTransport` (800ms), cache bố cục Taskbar (2.5s), cache dự báo pin SQLite (5 phút), dùng `BluetoothCacheMode.Cached` chống giật con trỏ chuột BLE khi quét.
+  - Render-signature diffing trên toàn bộ cửa sổ UI, hoạt ảnh chuyển trang mượt 120ms, đóng băng `Brush` tĩnh và tự động thu gọn Working Set khi nhàn rỗi.
+- **Nâng cấp Giao diện Hub, Biểu đồ, Thông báo & Cập nhật**:
+  - **4 thẻ thống kê nhanh (Overview KPI)**, ô **Tìm kiếm nhanh** thiết bị theo tên/giao thức và banner trạng thái kết nối Bluetooth ngay trong Hub.
+  - **Ngưỡng cảnh báo pin riêng theo từng thiết bị** (`DeviceEditDialog`) với thanh kéo Pin yếu / Cực yếu độc lập.
+  - Windows 11 Toast hiển thị thêm **thanh tiến trình pin trực quan (`<progress>`)**, kết hợp nút Snooze & Mute.
+  - **Biểu đồ lịch sử** hiển thị điểm đo (`Markers`), vùng `Min / Max` và điện áp `mV`; **Nâng cấp Widget Desktop & Gaming Overlay HUD** (`F5` quét lại trong Flyout, chống nhấp nháy khi nhấn `Ctrl + Alt + B`).
+  - Thẻ **Dữ liệu, Bảo trì & Cập nhật**: Kiểm tra bản phát hành mới trực tiếp từ GitHub Releases, xóa lịch sử pin, khôi phục cài đặt mặc định.
+
+---
+
+## Tính năng nền tảng (từ v1.0.0)
 
 ### 1. Giao diện Fluent Design chuẩn Windows 11
 - **Đồng bộ hệ thống tự động**: Tự động đổi theme **Sáng / Tối** và màu nhấn (**Accent Color**) theo cài đặt Windows 11 theo thời gian thực.
@@ -47,6 +73,6 @@
 ---
 
 ## Hướng dẫn cài đặt & sử dụng nhanh
-1. Tải file `PeripheralHub-v1.0-win-x64.zip` bên dưới và giải nén vào thư mục tùy chọn (ví dụ `C:\Tools\PeripheralHub`).
+1. Tải file `PeripheralHub-v1.0.1-win-x64.zip` bên dưới và giải nén vào thư mục tùy chọn (ví dụ `C:\Tools\PeripheralHub`).
 2. Yêu cầu hệ thống: **Windows 10/11 (x64)** đã cài **.NET 10 Desktop Runtime (`Microsoft.WindowsDesktop.App 10.x`)**.
 3. Chạy `PeripheralHub.exe`. Nếu chưa có thiết bị không dây nào đang bật, có thể vào **Cài đặt & Shell → Bật Chế độ Demo** để trải nghiệm ngay toàn bộ tính năng.

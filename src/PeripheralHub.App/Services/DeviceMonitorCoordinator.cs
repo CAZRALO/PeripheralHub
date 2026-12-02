@@ -1,4 +1,5 @@
 using System.Windows.Threading;
+using Microsoft.Win32;
 using PeripheralHub.App.Native;
 using PeripheralHub.Core.Interfaces;
 using PeripheralHub.Core.Models;
@@ -22,6 +23,7 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
     private readonly AlertEvaluationService _alertEval;
     private readonly HardwareDiagnosticsService _diagnostics;
     private readonly HidTransport _hidTransport;
+    private readonly Hid24GHzDongleProvider _hid24GHzProvider;
     private readonly List<IDeviceProvider> _providers;
     private readonly BluetoothConnectionService _btConnection;
 
@@ -34,6 +36,9 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
     private readonly DispatcherTimer _pollTimer;
     private readonly DispatcherTimer _hotplugDebounceTimer;
     private readonly SemaphoreSlim _scanGate = new(1, 1);
+    private readonly PowerModeChangedEventHandler _powerModeHandler;
+    private readonly Dictionary<string, (int? Pct, ChargingState State, DateTimeOffset ComputedUtc, BatteryEstimateResult Estimate)> _estimateCache = new(StringComparer.OrdinalIgnoreCase);
+    private int _scanCount;
 
     private AppSettings _settings;
     private IReadOnlyList<PeripheralDevice> _devices = Array.Empty<PeripheralDevice>();
@@ -52,6 +57,7 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
     public TrayIconNative TrayNative => _trayNative;
 
     public event Action? DevicesUpdated;
+    public event Action? ScanStateChanged;
     public event Action? SettingsChanged;
     public event Action? TrayLeftClicked;
     public event Action? TrayDoubleClicked;
@@ -71,9 +77,16 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
         _hidTransport = new HidTransport();
         _btConnection = new BluetoothConnectionService(_diagnostics);
 
+        _hid24GHzProvider = new Hid24GHzDongleProvider(_hidTransport, _diagnostics, () => _settings.Enable24GHzHidScan);
+        _hid24GHzProvider.TelemetryUpdated += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            _hotplugDebounceTimer?.Stop();
+            _hotplugDebounceTimer?.Start();
+        });
+
         _providers =
         [
-            new Hid24GHzDongleProvider(_hidTransport, _diagnostics, () => _settings.Enable24GHzHidScan),
+            _hid24GHzProvider,
             new GamepadBatteryProvider(_hidTransport, _diagnostics),
             new BleGattBatteryProvider(_diagnostics, () => _settings.EnableBleGattProbe),
             new BluetoothPnpBatteryProvider(_diagnostics),
@@ -108,6 +121,7 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
         _trayNative.OverlayHotkeyPressed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => OverlayHotkeyTriggered?.Invoke());
         _trayNative.ThemeOrShellChanged += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
         {
+            ShellPositioningService.InvalidateCache();
             _themeService.OnSystemSettingsChanged(_settings.Theme, _settings.Backdrop);
             RefreshTrayIconOnly();
         });
@@ -125,6 +139,20 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
 
         _notificationService.SnoozeRequested += async deviceId => await SnoozeDeviceAsync(deviceId);
         _notificationService.MuteRequested += async deviceId => await SetDeviceNotificationsAsync(deviceId, false);
+
+        _powerModeHandler = (_, args) =>
+        {
+            if (args.Mode == PowerModes.Resume)
+            {
+                _hid24GHzProvider.ResetPassiveListeners();
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    _hotplugDebounceTimer.Stop();
+                    _hotplugDebounceTimer.Start();
+                });
+            }
+        };
+        SystemEvents.PowerModeChanged += _powerModeHandler;
     }
 
     public async Task InitializeAsync()
@@ -150,11 +178,12 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
             return;
 
         _isScanning = true;
-        NotifyDevicesUpdated();
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => ScanStateChanged?.Invoke());
 
         try
         {
             var customizations = await _historyRepo.GetAllCustomizationsAsync().ConfigureAwait(false);
+            var latestReadings = await _historyRepo.GetLatestReadingsMapAsync().ConfigureAwait(false);
 
             var tasks = _providers.Select(async p =>
             {
@@ -173,21 +202,51 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
             var results = await Task.WhenAll(tasks).ConfigureAwait(false);
             var allCandidates = results.SelectMany(x => x);
 
-            var aggregated = _aggregator.Aggregate(allCandidates, customizations, _settings.PinnedDeviceId);
+            var aggregated = _aggregator.Aggregate(allCandidates, customizations, _settings.PinnedDeviceId).ToList();
 
-            // Persist readings & compute remaining-time estimates
-            foreach (var dev in aggregated)
+            // Hydrate last-known readings + 4-hour passive HID fallback + estimates
+            for (int i = 0; i < aggregated.Count; i++)
             {
-                if (dev.IsConnected && dev.BatteryPercent.HasValue && !dev.IsDemo)
+                var dev = aggregated[i];
+                if (latestReadings.TryGetValue(dev.Id, out var latest))
+                {
+                    dev.LastKnownBatteryPercent = latest.BatteryPercent;
+                    dev.LastKnownReadingUtc = latest.TimestampUtc;
+
+                    if (dev.IsConnected && !dev.BatteryPercent.HasValue &&
+                        dev.ProviderName == "2.4GHz Passive HID" &&
+                        (DateTimeOffset.UtcNow - latest.TimestampUtc) <= TimeSpan.FromHours(4))
+                    {
+                        dev = dev.CloneWith(batteryPercent: latest.BatteryPercent, chargingState: latest.ChargingState);
+                        dev.IsBatteryCached = true;
+                        aggregated[i] = dev;
+                    }
+                }
+
+                if (dev.IsConnected && dev.BatteryPercent.HasValue && !dev.IsDemo && !dev.IsBatteryCached)
                 {
                     await _historyRepo.RecordReadingAsync(dev).ConfigureAwait(false);
                 }
 
-                if (!dev.IsDemo && dev.IsConnected)
+                if (!dev.IsDemo && dev.IsConnected && dev.BatteryPercent.HasValue)
                 {
-                    var hist = await _historyRepo.GetHistoryAsync(dev.Id, TimeSpan.FromDays(7)).ConfigureAwait(false);
-                    var sessions = await _historyRepo.GetChargeSessionsAsync(dev.Id, 10).ConfigureAwait(false);
-                    var est = _estimator.Estimate(hist, dev.BatteryPercent, dev.ChargingState, sessions);
+                    BatteryEstimateResult est;
+                    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+                    if (_estimateCache.TryGetValue(dev.Id, out var cachedEst) &&
+                        cachedEst.Pct == dev.BatteryPercent &&
+                        cachedEst.State == dev.ChargingState &&
+                        (nowUtc - cachedEst.ComputedUtc).TotalMinutes < 5)
+                    {
+                        est = cachedEst.Estimate;
+                    }
+                    else
+                    {
+                        var hist = await _historyRepo.GetHistoryAsync(dev.Id, TimeSpan.FromDays(7)).ConfigureAwait(false);
+                        var sessions = await _historyRepo.GetChargeSessionsAsync(dev.Id, 10).ConfigureAwait(false);
+                        est = _estimator.Estimate(hist, dev.BatteryPercent, dev.ChargingState, sessions);
+                        _estimateCache[dev.Id] = (dev.BatteryPercent, dev.ChargingState, nowUtc, est);
+                    }
+
                     dev.EstimatedRemaining = est.EstimatedRemaining;
                     dev.DrainRatePerHour = est.DrainRatePerHour;
                     dev.EstimateConfidence = est.Confidence;
@@ -195,8 +254,8 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
                 }
             }
 
-            // Evaluate Smart Alerts
-            var alerts = _alertEval.Evaluate(aggregated, _settings);
+            // Evaluate Smart Alerts (only on live, non-cached battery telemetry)
+            var alerts = _alertEval.Evaluate(aggregated.Where(d => !d.IsBatteryCached), _settings);
             foreach (var alert in alerts)
             {
                 _notificationService.SendBatteryAlert(alert, _settings.SnoozeMinutes, _settings.RespectQuietHours);
@@ -204,6 +263,7 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
 
             _devices = aggregated;
             _lastScanUtc = DateTimeOffset.UtcNow;
+            _scanCount++;
         }
         finally
         {
@@ -212,7 +272,15 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
             System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
             {
                 RefreshTrayIconOnly();
+                ScanStateChanged?.Invoke();
                 NotifyDevicesUpdated();
+                if (_scanCount == 1 || _scanCount % 10 == 0)
+                {
+                    bool anyWindowVisible = System.Windows.Application.Current?.Windows
+                        .OfType<System.Windows.Window>()
+                        .Any(w => w.ShowInTaskbar && w.IsVisible) ?? false;
+                    if (!anyWindowVisible) DwmHelper.TrimWorkingSet();
+                }
             });
         }
     }
@@ -243,7 +311,8 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
             _settings.TrayContrastMode,
             _themeService.IsSystemTrayLight,
             _settings.LowBatteryThreshold,
-            _settings.CriticalBatteryThreshold);
+            _settings.CriticalBatteryThreshold,
+            _locService.IsVietnamese);
     }
 
     public async Task<ConnectionToggleResult> ToggleConnectionAsync(PeripheralDevice device)
@@ -382,13 +451,38 @@ internal sealed class DeviceMonitorCoordinator : IDisposable
 
     public void SaveSettings() => _settingsStore.Save(_settings);
 
+    public async Task ClearBatteryHistoryAsync()
+    {
+        _estimateCache.Clear();
+        await _historyRepo.ClearAllHistoryAsync().ConfigureAwait(false);
+        await ScanNowAsync().ConfigureAwait(false);
+    }
+
+    public void ResetSettingsToDefaults()
+    {
+        _settings = new AppSettings();
+        SaveSettings();
+
+        _pollTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.PollIntervalSeconds, 15, 300));
+        _locService.ApplyLanguage(_settings.Language);
+        _themeService.ApplyTheme(_settings.Theme, _settings.Backdrop);
+        _trayNative.SetOverlayHotkey(_settings.OverlayEnabled, _settings.OverlayHotkeyModifiers, _settings.OverlayHotkeyVirtualKey);
+        AppShortcutRegistrar.SetLaunchAtStartup(_settings.LaunchAtStartup);
+
+        RefreshTrayIconOnly();
+        SettingsChanged?.Invoke();
+        _ = ScanNowAsync();
+    }
+
     private void NotifyDevicesUpdated() =>
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => DevicesUpdated?.Invoke());
 
     public void Dispose()
     {
+        SystemEvents.PowerModeChanged -= _powerModeHandler;
         _pollTimer.Stop();
         _hotplugDebounceTimer.Stop();
+        _hid24GHzProvider.Dispose();
         _trayService.Dispose();
         _trayNative.Dispose();
         _scanGate.Dispose();

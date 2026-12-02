@@ -117,3 +117,10 @@ public enum TaskbarBarPlacementMode
     AboveTaskbarEdge = 1,
     FreeDrag = 2
 }
+
+public enum TaskbarBarDisplayMode
+{
+    CompactNameAndPercent = 0,
+    IconAndPercent = 1,
+    IconOnlyBar = 2
+}

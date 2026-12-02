@@ -7,8 +7,8 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $sln = Join-Path $root "PeripheralHub.sln"
 $appProj = Join-Path $root "src\PeripheralHub.App\PeripheralHub.App.csproj"
-$distDir = Join-Path $root "dist\PeripheralHub-v1.0-win-x64"
-$zipPath = Join-Path $root "dist\PeripheralHub-v1.0-win-x64.zip"
+$distDir = Join-Path $root "dist\PeripheralHub-v1.0.1-win-x64"
+$zipPath = Join-Path $root "dist\PeripheralHub-v1.0.1-win-x64.zip"
 
 if (-not $SkipTests) {
     Write-Host "Running unit tests..." -ForegroundColor Cyan
@@ -27,7 +27,7 @@ if (Test-Path $distDir) { Remove-Item $distDir -Recurse -Force }
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
-Write-Host "Publishing PeripheralHub v1.0 (win-x64 framework-dependent, trimmed native libs)..." -ForegroundColor Cyan
+Write-Host "Publishing PeripheralHub v1.0.1 (win-x64 framework-dependent, trimmed native libs)..." -ForegroundColor Cyan
 dotnet publish $appProj `
     -c Release `
     -r win-x64 `

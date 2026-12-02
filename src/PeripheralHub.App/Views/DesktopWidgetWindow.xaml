@@ -8,6 +8,9 @@
         Background="Transparent"
         ShowInTaskbar="False"
         Topmost="True"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
         ResizeMode="NoResize">
     <Border x:Name="WidgetBorder"
             Background="{DynamicResource WidgetSurfaceBrush}"
@@ -15,7 +18,9 @@
             BorderThickness="1"
             CornerRadius="12"
             Padding="10,6"
+            Cursor="Hand"
             MouseLeftButtonDown="OnDragStart"
+            MouseMove="OnMouseMove"
             MouseLeftButtonUp="OnDragEnd">
         <StackPanel x:Name="ItemsHost" Orientation="Horizontal" />
     </Border>

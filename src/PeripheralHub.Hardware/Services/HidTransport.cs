@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using PeripheralHub.Core.Protocols;
 using PeripheralHub.Hardware.Native;
 
 namespace PeripheralHub.Hardware.Services;
@@ -16,11 +17,33 @@ public sealed record HidEndpointInfo(
     ushort FeatureReportLength,
     string? ProductName,
     string? SerialNumber,
-    Guid? ContainerId);
+    Guid? ContainerId,
+    string? ManufacturerName = null);
 
 public sealed class HidTransport
 {
+    private readonly object _cacheLock = new();
+    private IReadOnlyList<HidEndpointInfo>? _cachedEndpoints;
+    private DateTimeOffset _cacheTimestamp = DateTimeOffset.MinValue;
+
     public IReadOnlyList<HidEndpointInfo> EnumerateEndpoints()
+    {
+        lock (_cacheLock)
+        {
+            if (_cachedEndpoints is not null && (DateTimeOffset.UtcNow - _cacheTimestamp).TotalMilliseconds < 800)
+                return _cachedEndpoints;
+        }
+
+        var list = EnumerateEndpointsUncached();
+        lock (_cacheLock)
+        {
+            _cachedEndpoints = list;
+            _cacheTimestamp = DateTimeOffset.UtcNow;
+        }
+        return list;
+    }
+
+    private static IReadOnlyList<HidEndpointInfo> EnumerateEndpointsUncached()
     {
         var list = new List<HidEndpointInfo>();
         Win32HidInterop.HidD_GetHidGuid(out Guid hidGuid);
@@ -68,7 +91,9 @@ public sealed class HidTransport
                         if (string.IsNullOrWhiteSpace(path)) continue;
 
                         Guid? containerId = Win32SetupApi.ReadContainerId(devInfoSet, ref devInfo);
-                        if (TryInspectEndpoint(path, containerId) is { } endpoint)
+                        string? busDesc = Win32SetupApi.ReadStringProperty(devInfoSet, ref devInfo, Win32SetupApi.DEVPKEY_Device_BusReportedDeviceDesc);
+                        string? friendlyDesc = Win32SetupApi.ReadStringProperty(devInfoSet, ref devInfo, Win32SetupApi.DEVPKEY_Device_FriendlyName);
+                        if (TryInspectEndpoint(path, containerId, busDesc, friendlyDesc) is { } endpoint)
                         {
                             list.Add(endpoint);
                         }
@@ -92,7 +117,7 @@ public sealed class HidTransport
         return list;
     }
 
-    private static HidEndpointInfo? TryInspectEndpoint(string devicePath, Guid? containerId)
+    private static HidEndpointInfo? TryInspectEndpoint(string devicePath, Guid? containerId, string? busDesc, string? friendlyDesc)
     {
         // Open with desiredAccess = 0 so OS-locked Mouse/Keyboard collections can still be inspected safely
         using SafeFileHandle handle = Win32HidInterop.CreateFileW(
@@ -123,6 +148,16 @@ public sealed class HidTransport
                 return null;
 
             string? productName = ReadHidString(handle, Win32HidInterop.HidD_GetProductString);
+            if (string.IsNullOrWhiteSpace(productName) || DeviceNameFormatter.IsGenericUsbName(productName))
+            {
+                if (!string.IsNullOrWhiteSpace(busDesc) && !DeviceNameFormatter.IsGenericUsbName(busDesc))
+                    productName = busDesc;
+                else if (!string.IsNullOrWhiteSpace(friendlyDesc) && !DeviceNameFormatter.IsGenericUsbName(friendlyDesc))
+                    productName = friendlyDesc;
+                else
+                    productName ??= busDesc;
+            }
+            string? manufacturerName = ReadHidString(handle, Win32HidInterop.HidD_GetManufacturerString);
             string? serial = ReadHidString(handle, Win32HidInterop.HidD_GetSerialNumberString);
 
             return new HidEndpointInfo(
@@ -137,7 +172,8 @@ public sealed class HidTransport
                 caps.FeatureReportByteLength,
                 productName,
                 serial,
-                containerId);
+                containerId,
+                manufacturerName);
         }
         finally
         {

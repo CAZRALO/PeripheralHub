@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security;
 using PeripheralHub.App.Native;
@@ -78,6 +79,15 @@ internal sealed class NotificationService
             string escTitle = SecurityElement.Escape(title) ?? title;
             string escBody = SecurityElement.Escape(body) ?? body;
             string escId = Uri.EscapeDataString(alert.DeviceId);
+            int clampedPct = Math.Clamp(alert.BatteryPercent, 0, 100);
+            string progressVal = (clampedPct / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+            string progressStatus = alert.Severity switch
+            {
+                AlertSeverity.Critical => vi ? "Mức pin cực yếu" : "Critical level",
+                AlertSeverity.Full => vi ? "Đã sạc đầy" : "Fully charged",
+                _ => vi ? "Mức pin còn lại" : "Battery remaining"
+            };
+            string escStatus = SecurityElement.Escape(progressStatus) ?? progressStatus;
 
             string actionsXml = alert.Severity == AlertSeverity.Full
                 ? string.Empty
@@ -94,6 +104,7 @@ internal sealed class NotificationService
                     <binding template="ToastGeneric">
                       <text>{escTitle}</text>
                       <text>{escBody}</text>
+                      <progress value="{progressVal}" valueStringOverride="{clampedPct}%" status="{escStatus}" />
                     </binding>
                   </visual>
                   {actionsXml}

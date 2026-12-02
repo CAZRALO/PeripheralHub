@@ -297,6 +297,64 @@ public sealed class SqliteBatteryHistoryRepository : IBatteryHistoryRepository
         return results;
     }
 
+    public async Task<Dictionary<string, BatteryReading>> GetLatestReadingsMapAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var map = new Dictionary<string, BatteryReading>(StringComparer.OrdinalIgnoreCase);
+
+        await using var conn = new SqliteConnection(_connectionString);
+        await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT b.device_id, b.timestamp_utc, b.battery_percent, b.charging_state, b.voltage_mv
+            FROM battery_logs b
+            INNER JOIN (
+                SELECT device_id, MAX(id) AS max_id
+                FROM battery_logs
+                GROUP BY device_id
+            ) m ON b.id = m.max_id;
+            """;
+
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            string devId = reader.GetString(0);
+            if (!DateTimeOffset.TryParse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var ts))
+                continue;
+
+            map[devId] = new BatteryReading(
+                devId,
+                ts,
+                reader.GetInt32(2),
+                (ChargingState)reader.GetInt32(3),
+                reader.IsDBNull(4) ? null : reader.GetInt32(4));
+        }
+
+        return map;
+    }
+
+    public async Task ClearAllHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
+
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                DELETE FROM battery_logs;
+                DELETE FROM charge_sessions;
+                """;
+            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
     public async Task<Dictionary<string, DeviceCustomization>> GetAllCustomizationsAsync(
         CancellationToken cancellationToken = default)
     {

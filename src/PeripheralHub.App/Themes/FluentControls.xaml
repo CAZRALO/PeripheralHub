@@ -126,6 +126,11 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="14,12" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- Windows 11 Navigation Sidebar RadioButton -->
