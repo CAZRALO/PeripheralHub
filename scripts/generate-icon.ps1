@@ -1,5 +1,5 @@
 param(
-    [string]$OutputPath = (Join-Path $PSScriptRoot "..\src\PeripheralHub.App\Assets\app.ico")
+    [string]$OutputPath = (Join-Path $PSScriptRoot "..\assets\app.ico")
 )
 
 $ErrorActionPreference = "Stop"

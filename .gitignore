@@ -1,4 +1,5 @@
 # Build outputs
+target/
 bin/
 obj/
 dist/
@@ -6,7 +7,7 @@ publish/
 artifacts/
 TestResults/
 
-# Visual Studio / Rider / VS Code
+# Visual Studio / Rider / VS Code / Rust Analyzer
 .vs/
 .idea/
 *.user
